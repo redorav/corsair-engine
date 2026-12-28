@@ -276,9 +276,6 @@ project (ProjectCorsairEngine)
 	LinkLibrary(StbLibrary)
 	LinkLibrary(WuffsLibrary)
 
-	AddLibraryIncludes(SDL3Library)
-	LinkLibrary(SDL3Library)
-	
 	AddLibraryIncludes(ImguiLibrary)
 	LinkLibrary(ImguiLibrary)
 
@@ -292,7 +289,7 @@ project (ProjectCorsairEngine)
 	-- Copy necessary files or DLLs
 	postbuildcommands
 	{
-		CopyFileCommand(path.getabsolute(SDL3Library.dlls), '%{cfg.buildtarget.directory}')
+		--CopyFileCommand(path.getabsolute(TheLibrary.dlls), '%{cfg.buildtarget.directory}')
 	}
 	
 	filter {}
@@ -504,7 +501,6 @@ project(ProjectCore)
 	AddLibraryFiles(CRSTLLibrary)
 	AddLibraryNatvis(CRSTLLibrary)
 
-	AddLibraryIncludes(SDL3Library)
 	AddLibraryIncludes(ImguiLibrary)
 
 	ExcludePlatformSpecificCode(SourceCoreDirectory)
@@ -532,7 +528,6 @@ project(ProjectEditor)
 	
 	files { SourceEditorDirectory..'/**' }
 	
-	AddLibraryIncludes(SDL3Library)
 	AddLibraryIncludes(ImguiLibrary)
 	
 group('World')

@@ -18,7 +18,6 @@ LibMikkTSpace         = DependenciesDirectory..'/mikktspace'
 LibNVAPI              = DependenciesDirectory..'/nvapi'
 LibRapidYAML          = DependenciesDirectory..'/rapidyaml'
 LibRenderDoc          = DependenciesDirectory..'/renderdoc'
-LibSDL3               = DependenciesDirectory..'/sdl3'
 LibSPIRVReflect       = DependenciesDirectory..'/spirv-reflect'
 LibStb                = DependenciesDirectory..'/stb'
 LibUfbx               = DependenciesDirectory..'/ufbx'
@@ -56,6 +55,7 @@ CRSTLLibrary =
 	includeDirs = LibCRSTL..IncludeDirectory..'include',
 	files       = LibCRSTL..IncludeDirectory..'include/**.h',
 	natvis      = LibCRSTL..IncludeDirectory..'include/*.natvis',
+	--defines     = 'CRSTL_USE_IN_GLOBAL_NAMESPACE'
 }
 
 D3D12Library =
@@ -128,15 +128,6 @@ RapidYAMLLibrary =
 RenderDocLibrary =
 {
 	includeDirs = { LibRenderDoc..IncludeDirectory }
-}
-
-SDL3Library =
-{
-	includeDirs = LibSDL3..IncludeDirectory..'include',
-	libDirs     = LibSDL3..BinaryDirectory,
-	libNames    = 'SDL3',
-	defines     = 'SDL_MAIN_HANDLED',
-	dlls        = LibSDL3..BinaryDirectory..'SDL3.dll'
 }
 
 SPIRVReflectLibrary =

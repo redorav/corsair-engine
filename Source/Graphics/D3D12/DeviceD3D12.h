@@ -33,6 +33,8 @@ namespace crgfx
 
 		ID3D12RootSignature* GetD3D12ComputeRootSignature() const { return m_d3d12ComputeRootSignature; }
 
+		ID3D12RootSignature* GetD3D12MeshRootSignature() const { return m_d3d12MeshRootSignature; }
+
 		ID3D12CommandSignature* GetD3D12DrawIndirectCommandSignature() const { return m_d3d12DrawIndirectCommandSignature; }
 
 		ID3D12CommandSignature* GetD3D12DrawIndexedIndirectCommandSignature() const { return m_d3d12DrawIndexedIndirectCommandSignature; }
@@ -82,6 +84,8 @@ namespace crgfx
 		virtual IGraphicsPipeline* CreateGraphicsPipelinePS(const GraphicsPipelineDescriptor& pipelineDescriptor, const GraphicsShaderBytecode& graphicsShaderBytecode, const VertexDescriptor& vertexDescriptor) override;
 
 		virtual IComputePipeline* CreateComputePipelinePS(const ComputeShaderBytecode& computeShaderBytecode) override;
+
+		virtual IMeshPipeline* CreateMeshPipelinePS(const MeshPipelineDescriptor& pipelineDescriptor, const MeshShaderBytecode& meshShaderByecode) override;
 
 		virtual IGPUQueryPool* CreateGPUQueryPoolPS(const GPUQueryPoolDescriptor& queryPoolDescriptor) override;
 
@@ -136,6 +140,8 @@ namespace crgfx
 		ID3D12RootSignature* m_d3d12GraphicsRootSignature = nullptr;
 
 		ID3D12RootSignature* m_d3d12ComputeRootSignature = nullptr;
+
+		ID3D12RootSignature* m_d3d12MeshRootSignature = nullptr;
 
 		ID3D12CommandSignature* m_d3d12DrawIndirectCommandSignature = nullptr;
 

@@ -48,6 +48,8 @@ namespace crgfx
 
 		virtual void DispatchIndirectPS(const IHardwareGPUBuffer* indirectBuffer, uint32_t offset) override;
 
+		virtual void DispatchMeshPS(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ) override;
+
 		virtual void BeginDebugEventPS(const char* eventName, const float4& color) override;
 
 		virtual void EndDebugEventPS() override;
@@ -66,6 +68,8 @@ namespace crgfx
 
 		virtual void FlushComputeRenderStatePS() override;
 
+		virtual void FlushMeshRenderStatePS() override;
+
 		virtual void BeginRenderPassPS(const crgfx::RenderPassDescriptor& renderPassDescriptor) override;
 
 		virtual void EndRenderPassPS() override;
@@ -78,6 +82,9 @@ namespace crgfx
 		void FlushImageAndBufferBarriers();
 
 		void UpdateResourceTableVulkan(const crgfx::ShaderBindingLayout& bindingLayout, VkPipelineBindPoint vkPipelineBindPoint, VkDescriptorSetLayout vkDescriptorSetLayout, VkPipelineLayout vkPipelineLayout);
+
+		// Graphics and Mesh pipelines share state like viewport, scissor or stencil ref so extract it here
+		void FlushGraphicsMeshCommonRenderState();
 
 		VkCommandBuffer m_vkCommandBuffer;
 

@@ -61,6 +61,24 @@ namespace crgfx
 
 	IComputePipeline::~IComputePipeline() {}
 
+	IMeshPipeline::IMeshPipeline(crgfx::IDevice* renderDevice, const MeshPipelineDescriptor& pipelineDescriptor, const MeshShaderBytecode& meshShaderBytecode) : GPUAutoDeletable(renderDevice)
+#if !defined(CR_CONFIG_FINAL)
+		, m_pipelineDescriptor(pipelineDescriptor)
+#endif
+	{
+		for (const ShaderBytecodeHandle& bytecode : meshShaderBytecode.GetBytecodes())
+		{
+			if (bytecode->GetShaderStage() == ShaderStage::Mesh)
+			{
+				const CrShaderReflectionHeader& reflection = bytecode->GetReflection();
+				m_threadGroupSizeX = reflection.threadGroupSizeX;
+				m_threadGroupSizeY = reflection.threadGroupSizeY;
+				m_threadGroupSizeZ = reflection.threadGroupSizeZ;
+				break;
+			}
+		}
+	}
+
 #if !defined(CR_CONFIG_FINAL)
 
 	void IComputePipeline::Recompile(crgfx::IDevice* renderDevice, const crgfx::ComputeShaderBytecode& computeShaderBytecode)

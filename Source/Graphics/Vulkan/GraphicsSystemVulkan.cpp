@@ -19,6 +19,7 @@ PFN_vkCmdInsertDebugUtilsLabelEXT   vkCmdInsertDebugUtilsLabel   = nullptr;
 PFN_vkCreateDebugUtilsMessengerEXT  vkCreateDebugUtilsMessenger  = nullptr;
 PFN_vkDestroyDebugUtilsMessengerEXT vkDestroyDebugUtilsMessenger = nullptr;
 PFN_vkSubmitDebugUtilsMessageEXT    vkSubmitDebugUtilsMessage    = nullptr;
+PFN_vkCmdDrawMeshTasksEXT           vkCmdDrawMeshTasks           = nullptr;
 
 // https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/PFN_vkDebugUtilsMessengerCallbackEXT.html
 static VKAPI_ATTR VkBool32 VKAPI_CALL CrVkDebugCallback
@@ -171,6 +172,7 @@ namespace crgfx
 			vkCreateDebugUtilsMessenger = (PFN_vkCreateDebugUtilsMessengerEXT)vkGetInstanceProcAddr(m_vkInstance, "vkCreateDebugUtilsMessengerEXT");
 			vkDestroyDebugUtilsMessenger = (PFN_vkDestroyDebugUtilsMessengerEXT)vkGetInstanceProcAddr(m_vkInstance, "vkDestroyDebugUtilsMessengerEXT");
 			vkSubmitDebugUtilsMessage = (PFN_vkSubmitDebugUtilsMessageEXT)vkGetInstanceProcAddr(m_vkInstance, "vkSubmitDebugUtilsMessageEXT");
+			vkCmdDrawMeshTasks = (PFN_vkCmdDrawMeshTasksEXT)vkGetInstanceProcAddr(m_vkInstance, "vkCmdDrawMeshTasksEXT");
 
 			if (vkCreateDebugUtilsMessenger)
 			{

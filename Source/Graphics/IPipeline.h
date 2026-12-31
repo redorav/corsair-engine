@@ -23,8 +23,8 @@ namespace crgfx
 	{
 		RasterizerStateDescriptor()
 			: fillMode(crgfx::PolygonFillMode::Fill)
-			, frontFace(crgfx::FrontFace::Clockwise)
 			, cullMode(crgfx::PolygonCullMode::Back)
+			, frontFace(crgfx::FrontFace::Clockwise)
 			, depthClipEnable(true)
 			, multisampleEnable(false)
 			, antialiasedLineEnable(false)
@@ -237,6 +237,30 @@ namespace crgfx
 
 	static_assert(sizeof(GraphicsPipelineDescriptor) == 128, "GraphicsPipelineDescriptor size mismatch");
 
+	struct MeshPipelineDescriptor
+	{
+		MeshPipelineDescriptor()
+		{
+			sampleCount = crgfx::SampleCount::S1;
+			padding = 0;
+		}
+
+		CrHash ComputeHash() const
+		{
+			return CrHash(this, sizeof(*this));
+		}
+
+		crgfx::SampleCount              sampleCount : 4;
+		uint32_t                        padding : 28;
+
+		crgfx::RasterizerStateDescriptor    rasterizerState;
+		crgfx::BlendStateDescriptor         blendState;
+		crgfx::DepthStencilStateDescriptor  depthStencilState;
+		crgfx::RenderTargetFormatDescriptor renderTargets;
+	};
+
+	static_assert(sizeof(MeshPipelineDescriptor) == 128, "MeshPipelineDescriptor size mismatch");
+
 	class IGraphicsPipeline : public GPUAutoDeletable
 	{
 	public:
@@ -327,6 +351,59 @@ namespace crgfx
 	private:
 
 		CrBuiltinCompute::T m_computeShaderIndex = (CrBuiltinCompute::T)-1;
+
+#endif
+	};
+
+	class IMeshPipeline : public GPUAutoDeletable
+	{
+	public:
+
+		IMeshPipeline(IDevice* renderDevice, const MeshPipelineDescriptor& pipelineDescriptor, const MeshShaderBytecode& meshShaderBytecode);
+	
+		const ShaderBindingLayout& GetBindingLayout() const { return m_bindingLayout; }
+
+		uint32_t GetGroupSizeX() const { return m_threadGroupSizeX; }
+	
+		uint32_t GetGroupSizeY() const { return m_threadGroupSizeY; }
+	
+		uint32_t GetGroupSizeZ() const { return m_threadGroupSizeZ; }
+
+	protected:
+
+		uint32_t m_threadGroupSizeX;
+
+		uint32_t m_threadGroupSizeY;
+
+		uint32_t m_threadGroupSizeZ;
+
+		ShaderBindingLayout m_bindingLayout;
+
+#if !defined(CR_CONFIG_FINAL)
+
+	public:
+
+		void Recompile(IDevice* renderDevice, const MeshShaderBytecode& meshShaderBytecode);
+
+		virtual void RecompilePS(IDevice* renderDevice, const MeshShaderBytecode& meshShaderBytecode) = 0;
+
+		CrBuiltinShaders::T GetVertexShaderIndex() const { return m_meshShaderIndex; }
+
+		CrBuiltinShaders::T GetPixelShaderIndex() const { return m_pixelShaderIndex; }
+
+		void SetShaderIndices(CrBuiltinShaders::T meshShaderIndex, CrBuiltinShaders::T pixelShaderIndex)
+		{
+			m_meshShaderIndex = meshShaderIndex;
+			m_pixelShaderIndex = pixelShaderIndex;
+		}
+
+	protected:
+
+		MeshPipelineDescriptor m_pipelineDescriptor;
+
+		CrBuiltinShaders::T m_meshShaderIndex = (CrBuiltinShaders::T)-1;
+
+		CrBuiltinShaders::T m_pixelShaderIndex = (CrBuiltinShaders::T)-1;
 
 #endif
 	};

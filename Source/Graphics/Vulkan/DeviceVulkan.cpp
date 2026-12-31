@@ -720,6 +720,11 @@ namespace crgfx
 		return new ComputePipelineVulkan(this, computeShaderBytecode);
 	}
 
+	IMeshPipeline* DeviceVulkan::CreateMeshPipelinePS(const MeshPipelineDescriptor& pipelineDescriptor, const MeshShaderBytecode& meshShaderBytecode)
+	{
+		return new MeshPipelineVulkan(this, pipelineDescriptor, meshShaderBytecode);
+	}
+
 	IGPUQueryPool* DeviceVulkan::CreateGPUQueryPoolPS(const GPUQueryPoolDescriptor& queryPoolDescriptor)
 	{
 		return new GPUQueryPoolVulkan(this, queryPoolDescriptor);
@@ -812,6 +817,12 @@ namespace crgfx
 			m_deviceProperties.features.conservativeRasterization = true;
 		}
 
+		if (IsVkDeviceExtensionSupported(VK_EXT_MESH_SHADER_EXTENSION_NAME))
+		{
+			enabledDeviceExtensions.push_back(VK_EXT_MESH_SHADER_EXTENSION_NAME);
+			m_deviceProperties.features.meshShaders = true;
+		}
+
 		// We allocate queues up front, which are later retrieved. We don't really allocate command queues
 		// on demand, we have them cached within the device at creation time
 		crstl::vector<float> queuePriorities(m_maxCommandQueues);
@@ -826,15 +837,34 @@ namespace crgfx
 		deviceCreateInfo.queueCreateInfoCount = 1; // TODO Potentially create other types of queues
 		deviceCreateInfo.pQueueCreateInfos = &queueCreateInfo;
 
+		VkPhysicalDeviceFeatures2 vkDeviceEnabledFeatures {};
+		vkDeviceEnabledFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+		vkDeviceEnabledFeatures.features = m_vkDeviceSupportedFeatures2.features;
+
+		void** ppNext = &vkDeviceEnabledFeatures.pNext;
+
+		if (m_vkVersion >= VK_API_VERSION_1_2)
+		{
+			*ppNext = &m_vk12DeviceSupportedFeatures;
+			ppNext = &m_vk12DeviceSupportedFeatures.pNext;
+			//m_vk11DeviceSupportedFeatures.pNext = &m_vk12DeviceSupportedFeatures;
+		}
+
+		if (m_vkVersion >= VK_API_VERSION_1_3)
+		{
+			*ppNext = &m_vk13DeviceSupportedFeatures;
+			ppNext = &m_vk13DeviceSupportedFeatures.pNext;
+		}
+
 		// Enable all available features
 		// TODO Enable what we actually need, and assert on essential features that the device doesn't support
 		if (m_vkVersion >= VK_API_VERSION_1_1)
 		{
-			deviceCreateInfo.pNext = &m_vkDeviceSupportedFeatures2;
+			deviceCreateInfo.pNext = &vkDeviceEnabledFeatures;
 		}
 		else
 		{
-			deviceCreateInfo.pEnabledFeatures = &m_vkDeviceSupportedFeatures2.features;
+			deviceCreateInfo.pEnabledFeatures = &vkDeviceEnabledFeatures.features;
 		}
 
 		if (enabledDeviceExtensions.size() > 0)
@@ -843,14 +873,22 @@ namespace crgfx
 			deviceCreateInfo.ppEnabledExtensionNames = enabledDeviceExtensions.data();
 		}
 
+		VkPhysicalDeviceMeshShaderFeaturesEXT meshShaderFeatures {};
+		meshShaderFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT;
+		meshShaderFeatures.meshShader = VK_TRUE;
+		meshShaderFeatures.taskShader = VK_TRUE;
+
+		*ppNext = &meshShaderFeatures;
+		ppNext = &meshShaderFeatures.pNext;
+
 		VkResult vkResult = vkCreateDevice(m_vkPhysicalDevice, &deviceCreateInfo, nullptr, &m_vkDevice);
 		CrAssertMsg(vkResult == VK_SUCCESS, "Could not create vkDevice");
 
-		m_deviceProperties.features.tessellation = m_vkDeviceSupportedFeatures2.features.tessellationShader;
-		m_deviceProperties.features.geometryShaders = m_vkDeviceSupportedFeatures2.features.geometryShader;
-		m_deviceProperties.features.compressionBC = m_vkDeviceSupportedFeatures2.features.textureCompressionBC;
-		m_deviceProperties.features.compressionETC = m_vkDeviceSupportedFeatures2.features.textureCompressionETC2;
-		m_deviceProperties.features.compressionASTC = m_vkDeviceSupportedFeatures2.features.textureCompressionASTC_LDR;
+		m_deviceProperties.features.tessellation    = vkDeviceEnabledFeatures.features.tessellationShader;
+		m_deviceProperties.features.geometryShaders = vkDeviceEnabledFeatures.features.geometryShader;
+		m_deviceProperties.features.compressionBC   = vkDeviceEnabledFeatures.features.textureCompressionBC;
+		m_deviceProperties.features.compressionETC  = vkDeviceEnabledFeatures.features.textureCompressionETC2;
+		m_deviceProperties.features.compressionASTC = vkDeviceEnabledFeatures.features.textureCompressionASTC_LDR;
 
 		return vkResult;
 	}

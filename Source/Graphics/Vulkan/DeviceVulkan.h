@@ -5,6 +5,7 @@
 #include "Core/CrCoreForwardDeclarations.h"
 
 #include "crstl/string.h"
+#include "crstl/fixed_open_hashmap.h"
 
 namespace crgfx
 {
@@ -72,6 +73,8 @@ namespace crgfx
 		virtual IGraphicsPipeline* CreateGraphicsPipelinePS(const GraphicsPipelineDescriptor& pipelineDescriptor, const GraphicsShaderBytecode& graphicsShaderBytecode, const VertexDescriptor& vertexDescriptor) override;
 
 		virtual IComputePipeline* CreateComputePipelinePS(const ComputeShaderBytecode& computeShaderBytecode) override;
+
+		virtual IMeshPipeline* CreateMeshPipelinePS(const MeshPipelineDescriptor& pipelineDescriptor, const crgfx::MeshShaderBytecode& meshShaderByecode) override;
 
 		virtual IGPUQueryPool* CreateGPUQueryPoolPS(const GPUQueryPoolDescriptor& queryPoolDescriptor) override;
 

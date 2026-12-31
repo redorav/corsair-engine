@@ -32,9 +32,9 @@ struct CompilationDescriptor
 
 	void Process() const;
 
-	CrFixedPath inputPath;
-	CrFixedPath outputPath;
-	CrFixedPath tempPath; // Filename compiler can use to dump intermediate data
+	crstl::fixed_path512 inputPath;
+	crstl::fixed_path512 outputPath;
+	crstl::fixed_path512 tempPath; // Filename compiler can use to dump intermediate data
 	crstl::string entryPoint;
 	crstl::string uniqueBinaryName;
 	mutable crstl::vector<crstl::string> defines;

@@ -16,6 +16,7 @@ extern PFN_vkCmdInsertDebugUtilsLabelEXT   vkCmdInsertDebugUtilsLabel;
 extern PFN_vkCreateDebugUtilsMessengerEXT  vkCreateDebugUtilsMessenger;
 extern PFN_vkDestroyDebugUtilsMessengerEXT vkDestroyDebugUtilsMessenger;
 extern PFN_vkSubmitDebugUtilsMessageEXT    vkSubmitDebugUtilsMessage;
+extern PFN_vkCmdDrawMeshTasksEXT           vkCmdDrawMeshTasks;
 
 namespace crvk
 {

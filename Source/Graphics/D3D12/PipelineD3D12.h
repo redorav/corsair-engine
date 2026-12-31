@@ -53,13 +53,42 @@ namespace crgfx
 
 #if !defined(CR_CONFIG_FINAL)
 
-		virtual void RecompilePS(crgfx::IDevice* renderDevice, const crgfx::ComputeShaderBytecode& computeShaderBytecode) override;
+		virtual void RecompilePS(IDevice* renderDevice, const ComputeShaderBytecode& computeShaderBytecode) override;
 
 #endif
 
 	private:
 
-		void Initialize(crgfx::DeviceD3D12* d3d12RenderDevice, const crgfx::ComputeShaderBytecode& computeShaderBytecode);
+		void Initialize(DeviceD3D12* d3d12RenderDevice, const ComputeShaderBytecode& computeShaderBytecode);
+
+		void Deinitialize();
+
+		ID3D12RootSignature* m_d3d12RootSignature;
+
+		ID3D12PipelineState* m_d3d12PipelineState;
+	};
+
+	class MeshPipelineD3D12 final : public IMeshPipeline
+	{
+	public:
+
+		MeshPipelineD3D12(DeviceD3D12* d3d12RenderDevice, const MeshPipelineDescriptor& pipelineDescriptor, const MeshShaderBytecode& meshShaderBytecode);
+
+		~MeshPipelineD3D12();
+
+		ID3D12PipelineState* GetD3D12PipelineState() const { return m_d3d12PipelineState; }
+
+		ID3D12RootSignature* GetD3D12RootSignature() const { return m_d3d12RootSignature; }
+
+#if !defined(CR_CONFIG_FINAL)
+
+		virtual void RecompilePS(IDevice* renderDevice, const MeshShaderBytecode& meshShaderBytecode) override;
+
+#endif
+
+	private:
+
+		void Initialize(DeviceD3D12* d3d12RenderDevice, const MeshPipelineDescriptor& pipelineDescriptor, const MeshShaderBytecode& meshShaderBytecode);
 
 		void Deinitialize();
 

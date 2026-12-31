@@ -12,6 +12,107 @@
 
 namespace crgfx
 {
+	// Auxiliary Functions
+	void ProcessD3D12RasterizerDesc(const RasterizerStateDescriptor& rasterizerState, D3D12_RASTERIZER_DESC& d3d12RasterizerDesc)
+	{
+		d3d12RasterizerDesc.FillMode              = crd3d::GetD3D12PolygonFillMode(rasterizerState.fillMode);
+		d3d12RasterizerDesc.CullMode              = crd3d::GetD3D12PolygonCullMode(rasterizerState.cullMode);
+		d3d12RasterizerDesc.FrontCounterClockwise = rasterizerState.frontFace == crgfx::FrontFace::Clockwise ? false : true;
+		d3d12RasterizerDesc.DepthBias             = *reinterpret_cast<const INT*>(&rasterizerState.depthBias);
+		d3d12RasterizerDesc.DepthBiasClamp        = rasterizerState.depthBiasClamp;
+		d3d12RasterizerDesc.SlopeScaledDepthBias  = rasterizerState.slopeScaledDepthBias;
+		d3d12RasterizerDesc.DepthClipEnable       = rasterizerState.depthClipEnable;
+		d3d12RasterizerDesc.MultisampleEnable     = rasterizerState.multisampleEnable;
+		d3d12RasterizerDesc.AntialiasedLineEnable = rasterizerState.antialiasedLineEnable;
+		d3d12RasterizerDesc.ForcedSampleCount     = 0;
+		d3d12RasterizerDesc.ConservativeRaster    = rasterizerState.conservativeRasterization ? D3D12_CONSERVATIVE_RASTERIZATION_MODE_ON : D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF;
+	}
+
+	void ProcessD3D12RenderTargetsDesc
+	(
+		const crgfx::BlendStateDescriptor& blendState, const crgfx::RenderTargetFormatDescriptor& renderTargetState, 
+		D3D12_BLEND_DESC& d3d12BlendDesc, DXGI_FORMAT(&RTVFormats)[8], UINT& numRenderTargets, DXGI_FORMAT& DSVFormat
+	)
+	{
+		numRenderTargets = 0;
+
+		d3d12BlendDesc = {};
+		d3d12BlendDesc.AlphaToCoverageEnable = false;
+		d3d12BlendDesc.IndependentBlendEnable = false;
+
+		const crgfx::RenderTargetBlendDescriptor& firstBlendState = blendState.renderTargetBlends[0];
+
+		for (uint32_t i = 0, end = crgfx::MaxRenderTargets; i < end; ++i)
+		{
+			D3D12_RENDER_TARGET_BLEND_DESC& renderTargetDesc = d3d12BlendDesc.RenderTarget[i];
+
+			if (renderTargetState.colorFormats[i] != crgfx::DataFormat::Invalid)
+			{
+				const crgfx::RenderTargetBlendDescriptor& renderTargetBlend = blendState.renderTargetBlends[i];
+
+				renderTargetDesc.BlendEnable = renderTargetBlend.enable;
+				renderTargetDesc.LogicOpEnable = false;
+				renderTargetDesc.LogicOp = D3D12_LOGIC_OP_NOOP;
+
+				renderTargetDesc.BlendOp = crd3d::GetD3DBlendOp(renderTargetBlend.colorBlendOp);
+				renderTargetDesc.SrcBlend = crd3d::GetD3DBlendFactor(renderTargetBlend.srcColorBlendFactor);
+				renderTargetDesc.DestBlend = crd3d::GetD3DBlendFactor(renderTargetBlend.dstColorBlendFactor);
+
+				renderTargetDesc.BlendOpAlpha = crd3d::GetD3DBlendOp(renderTargetBlend.alphaBlendOp);
+				renderTargetDesc.SrcBlendAlpha = crd3d::GetD3DBlendFactor(renderTargetBlend.srcAlphaBlendFactor);
+				renderTargetDesc.DestBlendAlpha = crd3d::GetD3DBlendFactor(renderTargetBlend.dstAlphaBlendFactor);
+
+				renderTargetDesc.RenderTargetWriteMask = renderTargetBlend.colorWriteMask;
+
+				RTVFormats[i] = crd3d::GetDXGIFormat(renderTargetState.colorFormats[i]);
+
+				// If any blend state is different, turn on independent blend
+				d3d12BlendDesc.IndependentBlendEnable = d3d12BlendDesc.IndependentBlendEnable || (firstBlendState != renderTargetBlend);
+				numRenderTargets++;
+			}
+			else
+			{
+				RTVFormats[i] = DXGI_FORMAT_UNKNOWN;
+			}
+		}
+
+		if (renderTargetState.depthFormat != crgfx::DataFormat::Invalid)
+		{
+			DSVFormat = crd3d::GetDXGIFormat(renderTargetState.depthFormat);
+		}
+		else
+		{
+			DSVFormat = DXGI_FORMAT_UNKNOWN;
+		}
+	}
+
+	void ProcessD3D12SampleDesc(crgfx::SampleCount sampleCount, DXGI_SAMPLE_DESC& sampleDesc)
+	{
+		sampleDesc.Count = crd3d::GetD3D12SampleCount(sampleCount);
+		sampleDesc.Quality = 0;
+	}
+
+	void ProcessD3D12DepthStencilDesc(const crgfx::DepthStencilStateDescriptor& depthStencilState, D3D12_DEPTH_STENCIL_DESC& d3d12DepthStencilDesc)
+	{
+		d3d12DepthStencilDesc.DepthEnable                  = depthStencilState.depthTestEnable;
+		d3d12DepthStencilDesc.DepthWriteMask               = depthStencilState.depthWriteEnable ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
+		d3d12DepthStencilDesc.DepthFunc                    = crd3d::GetD3DCompareOp(depthStencilState.depthCompareOp);
+
+		d3d12DepthStencilDesc.StencilEnable                = depthStencilState.stencilTestEnable;
+		d3d12DepthStencilDesc.StencilReadMask              = depthStencilState.stencilReadMask;
+		d3d12DepthStencilDesc.StencilWriteMask             = depthStencilState.stencilWriteMask;
+
+		d3d12DepthStencilDesc.FrontFace.StencilFailOp      = crd3d::GetD3DStencilOp(depthStencilState.frontStencilFailOp);
+		d3d12DepthStencilDesc.FrontFace.StencilDepthFailOp = crd3d::GetD3DStencilOp(depthStencilState.frontDepthFailOp);
+		d3d12DepthStencilDesc.FrontFace.StencilPassOp      = crd3d::GetD3DStencilOp(depthStencilState.frontStencilPassOp);
+		d3d12DepthStencilDesc.FrontFace.StencilFunc        = crd3d::GetD3DCompareOp(depthStencilState.frontStencilCompareOp);
+
+		d3d12DepthStencilDesc.BackFace.StencilFailOp       = crd3d::GetD3DStencilOp(depthStencilState.backStencilFailOp);
+		d3d12DepthStencilDesc.BackFace.StencilDepthFailOp  = crd3d::GetD3DStencilOp(depthStencilState.backDepthFailOp);
+		d3d12DepthStencilDesc.BackFace.StencilPassOp       = crd3d::GetD3DStencilOp(depthStencilState.backStencilPassOp);
+		d3d12DepthStencilDesc.BackFace.StencilFunc         = crd3d::GetD3DCompareOp(depthStencilState.backStencilCompareOp);
+	}
+
 	GraphicsPipelineD3D12::GraphicsPipelineD3D12
 	(
 		crgfx::DeviceD3D12* d3d12RenderDevice, const GraphicsPipelineDescriptor& pipelineDescriptor, const crgfx::GraphicsShaderBytecode& graphicsShaderBytecode, const VertexDescriptor& vertexDescriptor
@@ -42,98 +143,17 @@ namespace crgfx
 
 		m_d3d12PrimitiveTopology = crd3d::GetD3D12PrimitiveTopology(pipelineDescriptor.primitiveTopology);
 
-		D3D12_RASTERIZER_DESC& rasterizerDesc = d3d12PipelineStateDescriptor.RasterizerState;
-		rasterizerDesc.FillMode = crd3d::GetD3D12PolygonFillMode(pipelineDescriptor.rasterizerState.fillMode);
-		rasterizerDesc.CullMode = crd3d::GetD3D12PolygonCullMode(pipelineDescriptor.rasterizerState.cullMode);
-		rasterizerDesc.FrontCounterClockwise = pipelineDescriptor.rasterizerState.frontFace == crgfx::FrontFace::Clockwise ? false : true;
-		rasterizerDesc.DepthBias = *reinterpret_cast<const INT*>(&pipelineDescriptor.rasterizerState.depthBias);
-		rasterizerDesc.DepthBiasClamp = pipelineDescriptor.rasterizerState.depthBiasClamp;
-		rasterizerDesc.SlopeScaledDepthBias = pipelineDescriptor.rasterizerState.slopeScaledDepthBias;
-		rasterizerDesc.DepthClipEnable = pipelineDescriptor.rasterizerState.depthClipEnable;
-		rasterizerDesc.MultisampleEnable = pipelineDescriptor.rasterizerState.multisampleEnable;
-		rasterizerDesc.AntialiasedLineEnable = pipelineDescriptor.rasterizerState.antialiasedLineEnable;
-		rasterizerDesc.ForcedSampleCount = 0;
-		rasterizerDesc.ConservativeRaster = pipelineDescriptor.rasterizerState.conservativeRasterization ? D3D12_CONSERVATIVE_RASTERIZATION_MODE_ON : D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF;
+		ProcessD3D12RasterizerDesc(pipelineDescriptor.rasterizerState, d3d12PipelineStateDescriptor.RasterizerState);
 
-		uint32_t numRenderTargets = 0;
+		ProcessD3D12RenderTargetsDesc
+		(
+			pipelineDescriptor.blendState, pipelineDescriptor.renderTargets, 
+			d3d12PipelineStateDescriptor.BlendState, d3d12PipelineStateDescriptor.RTVFormats, d3d12PipelineStateDescriptor.NumRenderTargets, d3d12PipelineStateDescriptor.DSVFormat
+		);
 
-		D3D12_BLEND_DESC& blendDesc = d3d12PipelineStateDescriptor.BlendState;
-		blendDesc = {};
-		blendDesc.AlphaToCoverageEnable = false;
-		blendDesc.IndependentBlendEnable = false;
+		ProcessD3D12SampleDesc(pipelineDescriptor.sampleCount, d3d12PipelineStateDescriptor.SampleDesc);
 
-		const crgfx::RenderTargetBlendDescriptor& firstBlendState = pipelineDescriptor.blendState.renderTargetBlends[0];
-
-		static_assert(crgfx::MaxRenderTargets == sizeof_array(d3d12PipelineStateDescriptor.RTVFormats), "Array not large enough ");
-
-		for (uint32_t i = 0, end = crgfx::MaxRenderTargets; i < end; ++i)
-		{
-			const crgfx::RenderTargetFormatDescriptor& renderTargets = pipelineDescriptor.renderTargets;
-			D3D12_RENDER_TARGET_BLEND_DESC& renderTargetDesc = blendDesc.RenderTarget[i];
-
-			if (renderTargets.colorFormats[i] != crgfx::DataFormat::Invalid)
-			{
-				const crgfx::RenderTargetBlendDescriptor& renderTargetBlend = pipelineDescriptor.blendState.renderTargetBlends[i];
-
-				renderTargetDesc.BlendEnable = renderTargetBlend.enable;
-				renderTargetDesc.LogicOpEnable = false;
-				renderTargetDesc.LogicOp = D3D12_LOGIC_OP_NOOP;
-
-				renderTargetDesc.BlendOp = crd3d::GetD3DBlendOp(renderTargetBlend.colorBlendOp);
-				renderTargetDesc.SrcBlend = crd3d::GetD3DBlendFactor(renderTargetBlend.srcColorBlendFactor);
-				renderTargetDesc.DestBlend = crd3d::GetD3DBlendFactor(renderTargetBlend.dstColorBlendFactor);
-
-				renderTargetDesc.BlendOpAlpha = crd3d::GetD3DBlendOp(renderTargetBlend.alphaBlendOp);
-				renderTargetDesc.SrcBlendAlpha = crd3d::GetD3DBlendFactor(renderTargetBlend.srcAlphaBlendFactor);
-				renderTargetDesc.DestBlendAlpha = crd3d::GetD3DBlendFactor(renderTargetBlend.dstAlphaBlendFactor);
-
-				renderTargetDesc.RenderTargetWriteMask = renderTargetBlend.colorWriteMask;
-
-				d3d12PipelineStateDescriptor.RTVFormats[i] = crd3d::GetDXGIFormat(pipelineDescriptor.renderTargets.colorFormats[i]);
-
-				// If any blend state is different, turn on independent blend
-				blendDesc.IndependentBlendEnable = blendDesc.IndependentBlendEnable || (firstBlendState != renderTargetBlend);
-				numRenderTargets++;
-			}
-			else
-			{
-				d3d12PipelineStateDescriptor.RTVFormats[i] = DXGI_FORMAT_UNKNOWN;
-			}
-		}
-
-		d3d12PipelineStateDescriptor.NumRenderTargets = numRenderTargets;
-
-		if (pipelineDescriptor.renderTargets.depthFormat != crgfx::DataFormat::Invalid)
-		{
-			d3d12PipelineStateDescriptor.DSVFormat = crd3d::GetDXGIFormat(pipelineDescriptor.renderTargets.depthFormat);
-		}
-		else
-		{
-			d3d12PipelineStateDescriptor.DSVFormat = DXGI_FORMAT_UNKNOWN;
-		}
-
-		DXGI_SAMPLE_DESC& sampleDesc = d3d12PipelineStateDescriptor.SampleDesc;
-		sampleDesc.Count = crd3d::GetD3D12SampleCount(pipelineDescriptor.sampleCount);
-		sampleDesc.Quality = 0;
-
-		D3D12_DEPTH_STENCIL_DESC& depthStencilDesc = d3d12PipelineStateDescriptor.DepthStencilState;
-		depthStencilDesc.DepthEnable = pipelineDescriptor.depthStencilState.depthTestEnable;
-		depthStencilDesc.DepthWriteMask = pipelineDescriptor.depthStencilState.depthWriteEnable ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
-		depthStencilDesc.DepthFunc = crd3d::GetD3DCompareOp(pipelineDescriptor.depthStencilState.depthCompareOp);
-
-		depthStencilDesc.StencilEnable = pipelineDescriptor.depthStencilState.stencilTestEnable;
-		depthStencilDesc.StencilReadMask = pipelineDescriptor.depthStencilState.stencilReadMask;
-		depthStencilDesc.StencilWriteMask = pipelineDescriptor.depthStencilState.stencilWriteMask;
-
-		depthStencilDesc.FrontFace.StencilFailOp = crd3d::GetD3DStencilOp(pipelineDescriptor.depthStencilState.frontStencilFailOp);
-		depthStencilDesc.FrontFace.StencilDepthFailOp = crd3d::GetD3DStencilOp(pipelineDescriptor.depthStencilState.frontDepthFailOp);
-		depthStencilDesc.FrontFace.StencilPassOp = crd3d::GetD3DStencilOp(pipelineDescriptor.depthStencilState.frontStencilPassOp);
-		depthStencilDesc.FrontFace.StencilFunc = crd3d::GetD3DCompareOp(pipelineDescriptor.depthStencilState.frontStencilCompareOp);
-
-		depthStencilDesc.BackFace.StencilFailOp = crd3d::GetD3DStencilOp(pipelineDescriptor.depthStencilState.backStencilFailOp);
-		depthStencilDesc.BackFace.StencilDepthFailOp = crd3d::GetD3DStencilOp(pipelineDescriptor.depthStencilState.backDepthFailOp);
-		depthStencilDesc.BackFace.StencilPassOp = crd3d::GetD3DStencilOp(pipelineDescriptor.depthStencilState.backStencilPassOp);
-		depthStencilDesc.BackFace.StencilFunc = crd3d::GetD3DCompareOp(pipelineDescriptor.depthStencilState.backStencilCompareOp);
+		ProcessD3D12DepthStencilDesc(pipelineDescriptor.depthStencilState, d3d12PipelineStateDescriptor.DepthStencilState);
 
 		d3d12PipelineStateDescriptor.StreamOutput = {};
 
@@ -177,8 +197,7 @@ namespace crgfx
 			const VertexAttribute& vertexAttribute = vertexDescriptor.GetAttribute(i);
 			const VertexSemantic::Data& semanticData = VertexSemantic::GetData((VertexSemantic::T)vertexAttribute.semantic);
 
-			// D3D12 doesn't like semantics with names at the end, instead it
-			// expects the index as an integer in SemanticIndex
+			// D3D12 doesn't like semantics with names at the end, instead it expects the index as an integer in SemanticIndex
 			// Deal with this case by copying the semantic name and removing the index
 			if (semanticData.indexOffset == 0xffffffff)
 			{
@@ -266,6 +285,164 @@ namespace crgfx
 		m_d3d12PipelineState->Release();
 	}
 
+	MeshPipelineD3D12::MeshPipelineD3D12(DeviceD3D12* d3d12RenderDevice, const MeshPipelineDescriptor& pipelineDescriptor, const MeshShaderBytecode& meshShaderBytecode) : IMeshPipeline(d3d12RenderDevice, pipelineDescriptor, meshShaderBytecode)
+	{
+		Initialize(d3d12RenderDevice, pipelineDescriptor, meshShaderBytecode);
+	}
+
+	MeshPipelineD3D12::~MeshPipelineD3D12()
+	{
+		Deinitialize();
+	}
+
+	template <D3D12_PIPELINE_STATE_SUBOBJECT_TYPE Type>
+	struct D3D12_PIPELINE_SUBOBJECT_TYPE
+	{
+		D3D12_PIPELINE_STATE_SUBOBJECT_TYPE type = Type;
+	};
+
+	// We want it to feel as natural to assign to these sub-objects as possible just like the original pipeline object used to be
+	template <D3D12_PIPELINE_STATE_SUBOBJECT_TYPE Type, typename T>
+	struct alignas(void*) D3D12_PIPELINE_SUBOBJECT
+	{
+		T& operator = (const T& v)
+		{
+			value = v;
+			return value;
+		}
+	
+		operator T& ()
+		{
+			return value;
+		}
+	
+	private:
+	
+		D3D12_PIPELINE_STATE_SUBOBJECT_TYPE type = Type;
+	
+		T value = {};
+	};
+
+// TODO Abstract away
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4324)
+#endif
+
+	// Modern shaders use the stream API
+	struct crstl_alignas(void*) D3D12_MESH_PIPELINE_STATE_DESC
+	{
+		D3D12_MESH_PIPELINE_STATE_DESC() {}
+
+		D3D12_PIPELINE_SUBOBJECT<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_ROOT_SIGNATURE, ID3D12RootSignature*> RootSignature;
+
+		D3D12_PIPELINE_SUBOBJECT<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_AS, D3D12_SHADER_BYTECODE> AS;
+
+		D3D12_PIPELINE_SUBOBJECT<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_MS, D3D12_SHADER_BYTECODE> MS;
+
+		D3D12_PIPELINE_SUBOBJECT<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_PS, D3D12_SHADER_BYTECODE> PS;
+
+		D3D12_PIPELINE_SUBOBJECT<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_BLEND, D3D12_BLEND_DESC> BlendState;
+
+		D3D12_PIPELINE_SUBOBJECT<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_SAMPLE_MASK, UINT> SampleMask;
+
+		D3D12_PIPELINE_SUBOBJECT<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RASTERIZER, D3D12_RASTERIZER_DESC> RasterizerState;
+		
+		D3D12_PIPELINE_SUBOBJECT<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL, D3D12_DEPTH_STENCIL_DESC> DepthStencilState;
+
+		D3D12_PIPELINE_SUBOBJECT<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RENDER_TARGET_FORMATS, D3D12_RT_FORMAT_ARRAY> RenderTargetFormats;
+
+		D3D12_PIPELINE_SUBOBJECT<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL_FORMAT, DXGI_FORMAT> DSVFormat;
+
+		D3D12_PIPELINE_SUBOBJECT<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_SAMPLE_DESC, DXGI_SAMPLE_DESC> SampleDesc;
+
+		D3D12_PIPELINE_SUBOBJECT<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_NODE_MASK, UINT> NodeMask;
+
+		D3D12_PIPELINE_SUBOBJECT<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_CACHED_PSO, D3D12_CACHED_PIPELINE_STATE> CachedPSO;
+
+		D3D12_PIPELINE_SUBOBJECT<D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_FLAGS, D3D12_PIPELINE_STATE_FLAGS> Flags;
+	};
+
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
+
+	void MeshPipelineD3D12::Initialize(DeviceD3D12* d3d12RenderDevice, const MeshPipelineDescriptor& pipelineDescriptor, const MeshShaderBytecode& meshShaderBytecode)
+	{
+		(void)d3d12RenderDevice;
+		(void)pipelineDescriptor;
+		(void)meshShaderBytecode;
+
+		ShaderBindingLayoutResources resources;
+		
+		// Create the shader modules and parse reflection information
+		for (const ShaderBytecodeHandle& shaderBytecode : meshShaderBytecode.GetBytecodes())
+		{
+			const CrShaderReflectionHeader& reflectionHeader = shaderBytecode->GetReflection();
+			ShaderBindingLayout::AddResources(reflectionHeader, resources, [](crgfx::ShaderStage::T, const CrShaderReflectionResource&) {});
+		}
+		
+		m_bindingLayout = ShaderBindingLayout(resources);
+		
+		D3D12_MESH_PIPELINE_STATE_DESC d3d12PipelineStateDescriptor;
+		
+		d3d12PipelineStateDescriptor.SampleMask = 0xffffffff;
+		d3d12PipelineStateDescriptor.NodeMask = 0;
+
+		ProcessD3D12RasterizerDesc(pipelineDescriptor.rasterizerState, d3d12PipelineStateDescriptor.RasterizerState);
+
+		D3D12_RT_FORMAT_ARRAY& d3d12RTFormatArray = d3d12PipelineStateDescriptor.RenderTargetFormats;
+
+		ProcessD3D12RenderTargetsDesc
+		(
+			pipelineDescriptor.blendState, pipelineDescriptor.renderTargets,
+			d3d12PipelineStateDescriptor.BlendState, d3d12RTFormatArray.RTFormats, d3d12RTFormatArray.NumRenderTargets, d3d12PipelineStateDescriptor.DSVFormat
+		);
+
+		ProcessD3D12SampleDesc(pipelineDescriptor.sampleCount, d3d12PipelineStateDescriptor.SampleDesc);
+
+		ProcessD3D12DepthStencilDesc(pipelineDescriptor.depthStencilState, d3d12PipelineStateDescriptor.DepthStencilState);
+		
+		d3d12PipelineStateDescriptor.CachedPSO = {};
+		d3d12PipelineStateDescriptor.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
+		
+		const crstl::span<const ShaderBytecodeHandle>& bytecodes = meshShaderBytecode.GetBytecodes();
+		
+		d3d12PipelineStateDescriptor.AS = {};
+		d3d12PipelineStateDescriptor.MS = {};
+		d3d12PipelineStateDescriptor.PS = {};
+		
+		for (uint32_t i = 0; i < bytecodes.size(); ++i)
+		{
+			const crgfx::ShaderBytecodeHandle& bytecode = bytecodes[i];
+		
+			switch (bytecode->GetShaderStage())
+			{
+				case crgfx::ShaderStage::Amplification: d3d12PipelineStateDescriptor.AS = { bytecode->GetBytecode().data(), bytecode->GetBytecode().size() }; break;
+				case crgfx::ShaderStage::Mesh:          d3d12PipelineStateDescriptor.MS = { bytecode->GetBytecode().data(), bytecode->GetBytecode().size() }; break;
+				case crgfx::ShaderStage::Pixel:         d3d12PipelineStateDescriptor.PS = { bytecode->GetBytecode().data(), bytecode->GetBytecode().size() }; break;
+				default: break;
+			}
+		}
+		
+		// Get root signature from the global root signature repository
+		m_d3d12RootSignature = d3d12PipelineStateDescriptor.RootSignature = d3d12RenderDevice->GetD3D12MeshRootSignature();
+		
+		D3D12_PIPELINE_STATE_STREAM_DESC pipelineDesc = {};
+		pipelineDesc.SizeInBytes = sizeof(D3D12_MESH_PIPELINE_STATE_DESC);
+		pipelineDesc.pPipelineStateSubobjectStream = &d3d12PipelineStateDescriptor;
+
+		HRESULT hResult = d3d12RenderDevice->GetD3D12Device10()->CreatePipelineState(&pipelineDesc, IID_PPV_ARGS(&m_d3d12PipelineState));
+		CrAssertMsg(hResult == S_OK, "Failed to create mesh pipeline");
+		
+		d3d12RenderDevice->SetD3D12ObjectName(m_d3d12PipelineState, meshShaderBytecode.GetDebugName());
+	}
+
+	void MeshPipelineD3D12::Deinitialize()
+	{
+		m_d3d12PipelineState->Release();
+	}
+
 	#if !defined(CR_CONFIG_FINAL)
 
 	void GraphicsPipelineD3D12::RecompilePS(IDevice* renderDevice, const GraphicsShaderBytecode& graphicsShaderBytecode)
@@ -278,6 +455,12 @@ namespace crgfx
 	{
 		Deinitialize();
 		Initialize(static_cast<DeviceD3D12*>(renderDevice), computeShaderBytecode);
+	}
+
+	void MeshPipelineD3D12::RecompilePS(IDevice* renderDevice, const MeshShaderBytecode& meshShaderBytecode)
+	{
+		Deinitialize();
+		Initialize(static_cast<DeviceD3D12*>(renderDevice), m_pipelineDescriptor, meshShaderBytecode);
 	}
 
 	#endif

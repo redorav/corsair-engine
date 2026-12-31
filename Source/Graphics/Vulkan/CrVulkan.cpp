@@ -465,6 +465,10 @@ VkShaderStageFlagBits crvk::GetVkShaderStage(crgfx::ShaderStage::T shaderStage)
 			return VK_SHADER_STAGE_FRAGMENT_BIT;
 		case crgfx::ShaderStage::Compute:
 			return VK_SHADER_STAGE_COMPUTE_BIT;
+		case crgfx::ShaderStage::Amplification:
+			return VK_SHADER_STAGE_TASK_BIT_EXT;
+		case crgfx::ShaderStage::Mesh:
+			return VK_SHADER_STAGE_MESH_BIT_EXT;
 		default:
 			return VK_SHADER_STAGE_ALL;
 	}

@@ -5,3 +5,7 @@ RootSignatureGraphics:
 RootSignatureCompute:
   entrypoint: RootSignatureCompute
   stage: RootSignature
+
+RootSignatureMesh:
+  entrypoint: RootSignatureMesh
+  stage: RootSignature

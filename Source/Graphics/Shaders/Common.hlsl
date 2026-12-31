@@ -124,13 +124,6 @@ float pow6(float x) { return x * x * x * x * x * x; }
 float pow7(float x) { return x * x * x * x * x * x * x; }
 float pow8(float x) { return x * x * x * x * x * x * x * x; }
 
-// Returns a view vector in view space
-float3 ComputeViewRay(float2 positionNdc, float nearPlane, float4x4 projection2ViewMatrix)
-{
-	float4 viewSpacePosition = mul(float4(positionNdc, nearPlane, 1.0), projection2ViewMatrix);
-	return normalize(viewSpacePosition.xyz);
-}
-
 // Computes fragment position in world space
 float3 BackprojectView(float2 screenClip, float linearDepth)
 {

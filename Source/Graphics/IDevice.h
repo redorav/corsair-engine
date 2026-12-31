@@ -144,9 +144,11 @@ namespace crgfx
 
 		TypedBuffer* CreateTypedBuffer(crgfx::MemoryAccess::T access, crgfx::DataFormat::T dataFormat, uint32_t numElements);
 
-		GraphicsPipelineHandle CreateGraphicsPipeline(const GraphicsPipelineDescriptor& pipelineDescriptor, const crgfx::GraphicsShaderBytecode& graphicsShaderBytecode, const VertexDescriptor& vertexDescriptor);
+		GraphicsPipelineHandle CreateGraphicsPipeline(const GraphicsPipelineDescriptor& pipelineDescriptor, const GraphicsShaderBytecode& graphicsShaderBytecode, const VertexDescriptor& vertexDescriptor);
 
 		ComputePipelineHandle CreateComputePipeline(const ComputeShaderBytecode& computeShaderBytecode);
+
+		MeshPipelineHandle CreateMeshPipeline(const MeshPipelineDescriptor& pipelineDescriptor, const MeshShaderBytecode& meshShaderBytecode);
 
 		IGPUQueryPool* CreateGPUQueryPool(const GPUQueryPoolDescriptor& queryPoolDescriptor);
 
@@ -215,9 +217,11 @@ namespace crgfx
 
 		virtual ITexture* CreateTexturePS(const crgfx::TextureDescriptor& descriptor) = 0;
 
-		virtual IGraphicsPipeline* CreateGraphicsPipelinePS(const GraphicsPipelineDescriptor& psoDescriptor, const crgfx::GraphicsShaderBytecode& graphicsShaderByecode, const VertexDescriptor& vertexDescriptor) = 0;
+		virtual IGraphicsPipeline* CreateGraphicsPipelinePS(const GraphicsPipelineDescriptor& pipelineDescriptor, const crgfx::GraphicsShaderBytecode& graphicsShaderByecode, const VertexDescriptor& vertexDescriptor) = 0;
 
 		virtual IComputePipeline* CreateComputePipelinePS(const ComputeShaderBytecode& computeShaderBytecode) = 0;
+
+		virtual IMeshPipeline* CreateMeshPipelinePS(const MeshPipelineDescriptor& pipelineDescriptor, const crgfx::MeshShaderBytecode& meshShaderByecode) = 0;
 
 		virtual IGPUQueryPool* CreateGPUQueryPoolPS(const GPUQueryPoolDescriptor& queryPoolDescriptor) = 0;
 
@@ -288,6 +292,8 @@ namespace crgfx
 		crstl::open_hashmap<uint64_t, GraphicsPipelineHandle> m_graphicsPipelines;
 
 		crstl::open_hashmap<uint64_t, ComputePipelineHandle> m_computePipelines;
+
+		crstl::open_hashmap<uint64_t, MeshPipelineHandle> m_meshPipelines;
 
 	private:
 

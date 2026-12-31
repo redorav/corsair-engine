@@ -46,6 +46,8 @@ namespace crgfx
 
 		virtual void DispatchIndirectPS(const IHardwareGPUBuffer* indirectBuffer, uint32_t offset) override;
 
+		virtual void DispatchMeshPS(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ) override;
+
 		virtual void BeginDebugEventPS(const char* eventName, const float4& color) override;
 
 		virtual void EndDebugEventPS() override;
@@ -63,6 +65,8 @@ namespace crgfx
 		virtual void FlushGraphicsRenderStatePS() override;
 
 		virtual void FlushComputeRenderStatePS() override;
+
+		virtual void FlushMeshRenderStatePS() override;
 
 		virtual void BeginRenderPassPS(const crgfx::RenderPassDescriptor& renderPassDescriptor) override;
 
@@ -92,6 +96,9 @@ namespace crgfx
 
 		void WriteRWStorageBufferUAV(const StorageBufferBinding& binding, D3D12_CPU_DESCRIPTOR_HANDLE& uavHandle);
 
+		// Graphics and Mesh pipelines share state like viewport, scissor or stencil ref so extract it here
+		void FlushGraphicsMeshCommonRenderState();
+
 		D3D12_PRIMITIVE_TOPOLOGY m_primitiveTopology;
 
 		DescriptorStreamD3D12 m_shaderResourceShaderVisibleDescriptorStream;
@@ -113,7 +120,7 @@ namespace crgfx
 
 		ID3D12CommandAllocator* m_d3d12CommandAllocator;
 
-		ID3D12GraphicsCommandList4* m_d3d12GraphicsCommandList;
+		ID3D12GraphicsCommandList6* m_d3d12GraphicsCommandList;
 
 		ID3D12GraphicsCommandList7* m_d3d12GraphicsCommandList7;
 	};

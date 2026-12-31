@@ -275,6 +275,43 @@ namespace crgfx
 		vkCmdCopyQueryPoolResults(m_vkCommandBuffer, vulkanQueryPool->GetVkQueryPool(), start, count, vulkanGPUBuffer->GetVkBuffer(), 0, vulkanQueryPool->GetQuerySize(), VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
 	}
 
+	void CommandBufferVulkan::FlushGraphicsMeshCommonRenderState()
+	{
+		if (m_currentState.m_scissorDirty)
+		{
+			const crgfx::Rectangle& scissor = m_currentState.m_scissor;
+			VkRect2D vkRect2D = { { (int32_t)scissor.x, (int32_t)scissor.y },{ scissor.width, scissor.height } };
+			vkCmdSetScissor(m_vkCommandBuffer, 0, 1, &vkRect2D);
+			m_currentState.m_scissorDirty = false;
+		}
+
+		if (m_currentState.m_viewportDirty)
+		{
+			const crgfx::Viewport& viewport = m_currentState.m_viewport;
+
+			// TODO Be able to set multiple viewports
+			VkViewport vkViewport =
+			{
+				viewport.x,
+				viewport.y + viewport.height,
+				viewport.width,
+				-viewport.height, // Requires VK_KHR_maintenance1. For easier compatibility with D3D
+				viewport.minDepth,
+				viewport.maxDepth
+			};
+
+			vkCmdSetViewport(m_vkCommandBuffer, 0, 1, &vkViewport);
+
+			m_currentState.m_viewportDirty = false;
+		}
+
+		if (m_currentState.m_stencilRefDirty)
+		{
+			vkCmdSetStencilReference(m_vkCommandBuffer, VK_STENCIL_FACE_FRONT_AND_BACK, m_currentState.m_stencilRef);
+			m_currentState.m_stencilRefDirty = false;
+		}
+	}
+
 	void CommandBufferVulkan::FlushGraphicsRenderStatePS()
 	{
 		const GraphicsPipelineVulkan* vulkanGraphicsPipeline = static_cast<const GraphicsPipelineVulkan*>(m_currentState.m_graphicsPipeline);
@@ -310,45 +347,13 @@ namespace crgfx
 			m_currentState.m_vertexBufferDirty = false;
 		}
 
-		if (m_currentState.m_scissorDirty)
-		{
-			const crgfx::Rectangle& scissor = m_currentState.m_scissor;
-			VkRect2D vkRect2D = { { (int32_t)scissor.x, (int32_t)scissor.y }, { scissor.width, scissor.height } };
-			vkCmdSetScissor(m_vkCommandBuffer, 0, 1, &vkRect2D);
-			m_currentState.m_scissorDirty = false;
-		}
-
-		if (m_currentState.m_viewportDirty)
-		{
-			const crgfx::Viewport& viewport = m_currentState.m_viewport;
-
-			// TODO Be able to set multiple viewports
-			VkViewport vkViewport =
-			{
-				viewport.x,
-				viewport.y + viewport.height,
-				viewport.width,
-				-viewport.height, // Requires VK_KHR_maintenance1. For easier compatibility with D3D
-				viewport.minDepth,
-				viewport.maxDepth
-			};
-
-			vkCmdSetViewport(m_vkCommandBuffer, 0, 1, &vkViewport);
-
-			m_currentState.m_viewportDirty = false;
-		}
+		FlushGraphicsMeshCommonRenderState();
 
 		if (m_currentState.m_graphicsPipelineDirty)
 		{
 			// In Vulkan we specify the type of pipeline. In DX12 for instance they are separate objects
-			vkCmdBindPipeline(m_vkCommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, static_cast<const GraphicsPipelineVulkan*>(m_currentState.m_graphicsPipeline)->GetVkPipeline());
+			vkCmdBindPipeline(m_vkCommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, vulkanGraphicsPipeline->GetVkPipeline());
 			m_currentState.m_graphicsPipelineDirty = false;
-		}
-
-		if (m_currentState.m_stencilRefDirty)
-		{
-			vkCmdSetStencilReference(m_vkCommandBuffer, VK_STENCIL_FACE_FRONT_AND_BACK, m_currentState.m_stencilRef);
-			m_currentState.m_stencilRefDirty = false;
 		}
 
 		UpdateResourceTableVulkan(vulkanGraphicsPipeline->GetBindingLayout(), VK_PIPELINE_BIND_POINT_GRAPHICS, vulkanGraphicsPipeline->GetVkDescriptorSetLayout(), vulkanGraphicsPipeline->GetVkPipelineLayout());
@@ -366,6 +371,22 @@ namespace crgfx
 		}
 
 		UpdateResourceTableVulkan(vulkanComputePipeline->GetBindingLayout(), VK_PIPELINE_BIND_POINT_COMPUTE, vulkanComputePipeline->GetVkDescriptorSetLayout(), vulkanComputePipeline->GetVkPipelineLayout());
+	}
+
+	void CommandBufferVulkan::FlushMeshRenderStatePS()
+	{
+		const MeshPipelineVulkan* vulkanMeshPipeline = static_cast<const MeshPipelineVulkan*>(m_currentState.m_meshPipeline);
+		
+		FlushGraphicsMeshCommonRenderState();
+
+		if (m_currentState.m_meshPipelineDirty)
+		{
+			// In Vulkan we specify the type of pipeline. In DX12 for instance they are separate objects
+			vkCmdBindPipeline(m_vkCommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, vulkanMeshPipeline->GetVkPipeline());
+			m_currentState.m_meshPipelineDirty = false;
+		}
+		
+		UpdateResourceTableVulkan(vulkanMeshPipeline->GetBindingLayout(), VK_PIPELINE_BIND_POINT_GRAPHICS, vulkanMeshPipeline->GetVkDescriptorSetLayout(), vulkanMeshPipeline->GetVkPipelineLayout());
 	}
 
 	void PopulateVkBufferBarrier(VkBufferMemoryBarrier& bufferMemoryBarrier,
@@ -660,6 +681,11 @@ namespace crgfx
 	{
 		VkBuffer vkIndirectBuffer = static_cast<const HardwareGPUBufferVulkan*>(indirectBuffer)->GetVkBuffer();
 		vkCmdDispatchIndirect(m_vkCommandBuffer, vkIndirectBuffer, offset);
+	}
+
+	void CommandBufferVulkan::DispatchMeshPS(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ)
+	{
+		vkCmdDrawMeshTasks(m_vkCommandBuffer, threadGroupCountX, threadGroupCountY, threadGroupCountZ);
 	}
 
 	void CommandBufferVulkan::EndPS()

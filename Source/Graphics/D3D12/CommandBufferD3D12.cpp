@@ -432,6 +432,42 @@ namespace crgfx
 		uavHandle = uavDescriptorD3D12.cpuHandle;
 	}
 
+	void CommandBufferD3D12::FlushGraphicsMeshCommonRenderState()
+	{
+		if (m_currentState.m_scissorDirty)
+		{
+			const crgfx::Rectangle& scissor = m_currentState.m_scissor;
+			D3D12_RECT d3d12Rect = { (LONG)scissor.x, (LONG)scissor.y, (LONG)(scissor.x + scissor.width), (LONG)(scissor.y + scissor.height) };
+			m_d3d12GraphicsCommandList->RSSetScissorRects(1, &d3d12Rect);
+			m_currentState.m_scissorDirty = false;
+		}
+
+		if (m_currentState.m_viewportDirty)
+		{
+			const crgfx::Viewport& viewport = m_currentState.m_viewport;
+
+			D3D12_VIEWPORT d3d12Viewport =
+			{
+				viewport.x,
+				viewport.y,
+				viewport.width,
+				viewport.height,
+				viewport.minDepth,
+				viewport.maxDepth
+			};
+
+			m_d3d12GraphicsCommandList->RSSetViewports(1, &d3d12Viewport);
+
+			m_currentState.m_viewportDirty = false;
+		}
+
+		if (m_currentState.m_stencilRefDirty)
+		{
+			m_d3d12GraphicsCommandList->OMSetStencilRef(m_currentState.m_stencilRef);
+			m_currentState.m_stencilRefDirty = false;
+		}
+	}
+
 	void CommandBufferD3D12::FlushGraphicsRenderStatePS()
 	{
 		const GraphicsPipelineD3D12* d3d12GraphicsPipeline = static_cast<const GraphicsPipelineD3D12*>(m_currentState.m_graphicsPipeline);
@@ -474,32 +510,7 @@ namespace crgfx
 			m_currentState.m_vertexBufferDirty = false;
 		}
 
-		if (m_currentState.m_scissorDirty)
-		{
-			const crgfx::Rectangle& scissor = m_currentState.m_scissor;
-			D3D12_RECT d3d12Rect = { (LONG)scissor.x, (LONG)scissor.y, (LONG)(scissor.x + scissor.width), (LONG)(scissor.y + scissor.height) };
-			m_d3d12GraphicsCommandList->RSSetScissorRects(1, &d3d12Rect);
-			m_currentState.m_scissorDirty = false;
-		}
-
-		if (m_currentState.m_viewportDirty)
-		{
-			const crgfx::Viewport& viewport = m_currentState.m_viewport;
-
-			D3D12_VIEWPORT d3d12Viewport =
-			{
-				viewport.x,
-				viewport.y,
-				viewport.width,
-				viewport.height,
-				viewport.minDepth,
-				viewport.maxDepth
-			};
-
-			m_d3d12GraphicsCommandList->RSSetViewports(1, &d3d12Viewport);
-
-			m_currentState.m_viewportDirty = false;
-		}
+		FlushGraphicsMeshCommonRenderState();
 
 		const GraphicsPipelineD3D12* d3dGraphicsPipeline = static_cast<const GraphicsPipelineD3D12*>(m_currentState.m_graphicsPipeline);
 
@@ -516,12 +527,6 @@ namespace crgfx
 			}
 
 			m_currentState.m_graphicsPipelineDirty = false;
-		}
-
-		if (m_currentState.m_stencilRefDirty)
-		{
-			m_d3d12GraphicsCommandList->OMSetStencilRef(m_currentState.m_stencilRef);
-			m_currentState.m_stencilRefDirty = false;
 		}
 
 		const ShaderBindingLayout& bindingLayout = d3dGraphicsPipeline->GetBindingLayout();
@@ -770,6 +775,185 @@ namespace crgfx
 		m_d3d12GraphicsCommandList->SetComputeRootDescriptorTable(3, samplerShaderVisibleTable.gpuHandle);
 	}
 
+	void CommandBufferD3D12::FlushMeshRenderStatePS()
+	{
+		const MeshPipelineD3D12* d3d12MeshPipeline = static_cast<const MeshPipelineD3D12*>(m_currentState.m_meshPipeline);
+
+		FlushGraphicsMeshCommonRenderState();
+
+		if (m_currentState.m_meshPipelineDirty)
+		{
+			m_d3d12GraphicsCommandList->SetPipelineState(d3d12MeshPipeline->GetD3D12PipelineState());
+			m_d3d12GraphicsCommandList->SetGraphicsRootSignature(d3d12MeshPipeline->GetD3D12RootSignature()); // TODO Cache
+			m_currentState.m_meshPipelineDirty = false;
+		}
+
+		const ShaderBindingLayout& bindingLayout = d3d12MeshPipeline->GetBindingLayout();
+
+		// Samplers go in a different descriptor heap
+		uint32_t totalShaderResourceCount = bindingLayout.GetTotalResourceCount() - bindingLayout.GetSamplerCount();
+		uint32_t totalSamplerCount = bindingLayout.GetSamplerCount();
+
+		// Allocate the necessary number of descriptors and take note of the start of the tables to start offsetting based on the binding number
+		crd3d::DescriptorD3D12 shaderResourceShaderVisibleTableStart = m_shaderResourceShaderVisibleDescriptorStream.Allocate(totalShaderResourceCount);
+		crd3d::DescriptorD3D12 samplerShaderVisibleTableStart = m_samplerShaderVisibleDescriptorStream.Allocate(totalSamplerCount);
+
+		uint32_t shaderResourceDescriptorSize = m_shaderResourceShaderVisibleDescriptorStream.GetDescriptorHeap().GetDescriptorStride();
+		uint32_t samplerDescriptorSize = m_samplerShaderVisibleDescriptorStream.GetDescriptorHeap().GetDescriptorStride();
+
+		uint32_t cbvCount[crgfx::ShaderStage::MeshStageCount] = {};
+		uint32_t srvCount[crgfx::ShaderStage::MeshStageCount] = {};
+		uint32_t uavCount[crgfx::ShaderStage::MeshStageCount] = {};
+		uint32_t samplerCount[crgfx::ShaderStage::MeshStageCount] = {};
+
+		crgfx::ShaderStage::T orderedStages[crgfx::ShaderStage::MeshStageCount] = { crgfx::ShaderStage::Mesh, crgfx::ShaderStage::Pixel, crgfx::ShaderStage::Amplification };
+
+		// TODO Precompute in some way
+		for (uint32_t i = 0; i < crgfx::ShaderStage::MeshStageCount; ++i)
+		{
+			crgfx::ShaderStage::T shaderStage = orderedStages[i];
+			cbvCount[i] = bindingLayout.GetConstantBufferCount(shaderStage);
+			srvCount[i] = bindingLayout.GetTextureCount(shaderStage) + bindingLayout.GetStorageBufferCount(shaderStage);
+			uavCount[i] = bindingLayout.GetRWTextureCount(shaderStage) + bindingLayout.GetRWStorageBufferCount(shaderStage);
+			samplerCount[i] = bindingLayout.GetSamplerCount(shaderStage);
+		}
+
+		// Handle non-shader-visible tables
+		size_t cbvOffsets[crgfx::ShaderStage::MeshStageCount] = {};
+		size_t srvOffsets[crgfx::ShaderStage::MeshStageCount] = {};
+		size_t uavOffsets[crgfx::ShaderStage::MeshStageCount] = {};
+		size_t samplerOffsets[crgfx::ShaderStage::MeshStageCount] = {};
+
+		size_t shaderResourceOffset = m_shaderResourceCPUDescriptors.Allocate(totalShaderResourceCount);
+		size_t samplerOffset = m_samplerCPUDescriptors.Allocate(totalSamplerCount);
+
+		const uint32_t meshShaderEntry = 0;
+		const uint32_t pixelShaderEntry = 1;
+
+		cbvOffsets[meshShaderEntry] = shaderResourceOffset; shaderResourceOffset += cbvCount[meshShaderEntry];
+		srvOffsets[meshShaderEntry] = shaderResourceOffset; shaderResourceOffset += srvCount[meshShaderEntry];
+		uavOffsets[meshShaderEntry] = shaderResourceOffset; shaderResourceOffset += uavCount[meshShaderEntry];
+
+		cbvOffsets[pixelShaderEntry] = shaderResourceOffset; shaderResourceOffset += cbvCount[pixelShaderEntry];
+		srvOffsets[pixelShaderEntry] = shaderResourceOffset; shaderResourceOffset += srvCount[pixelShaderEntry];
+		uavOffsets[pixelShaderEntry] = shaderResourceOffset; shaderResourceOffset += uavCount[pixelShaderEntry];
+
+		samplerOffsets[meshShaderEntry] = samplerOffset; samplerOffset += samplerCount[meshShaderEntry];
+		samplerOffsets[pixelShaderEntry] = samplerOffset;
+
+		bindingLayout.ForEachConstantBuffer([=](crgfx::ShaderStage::T stage, ConstantBuffers::T id, bindpoint_t bindPoint)
+		{
+			uint32_t index = stage == crgfx::ShaderStage::Mesh ? 0 : 1; // TODO REWORK
+			WriteCBV(m_currentState.m_constantBuffers[id], m_shaderResourceCPUDescriptors[cbvOffsets[index] + bindPoint]);
+		});
+
+		bindingLayout.ForEachSampler([=](crgfx::ShaderStage::T stage, Samplers::T id, bindpoint_t bindPoint)
+		{
+			uint32_t index = stage == crgfx::ShaderStage::Mesh ? 0 : 1; // TODO REWORK
+			WriteSamplerView(m_currentState.m_samplers[id], m_samplerCPUDescriptors[samplerOffsets[index] + bindPoint]);
+		});
+
+		bindingLayout.ForEachTexture([=](crgfx::ShaderStage::T stage, Textures::T id, bindpoint_t bindPoint)
+		{
+			uint32_t index = stage == crgfx::ShaderStage::Mesh ? 0 : 1; // TODO REWORK
+			WriteTextureSRV(m_currentState.m_textures[id], m_shaderResourceCPUDescriptors[srvOffsets[index] + bindPoint]);
+		});
+
+		bindingLayout.ForEachRWTexture([=](crgfx::ShaderStage::T stage, RWTextures::T id, bindpoint_t bindPoint)
+		{
+			uint32_t index = stage == crgfx::ShaderStage::Mesh ? 0 : 1; // TODO REWORK
+			WriteRWTextureUAV(m_currentState.m_rwTextures[id], m_shaderResourceCPUDescriptors[uavOffsets[index] + bindPoint]);
+		});
+
+		bindingLayout.ForEachStorageBuffer([=](crgfx::ShaderStage::T stage, StorageBuffers::T id, bindpoint_t bindPoint)
+		{
+			uint32_t index = stage == crgfx::ShaderStage::Mesh ? 0 : 1; // TODO REWORK
+			WriteStorageBufferSRV(m_currentState.m_storageBuffers[id], m_shaderResourceCPUDescriptors[srvOffsets[index] + bindPoint]);
+		});
+
+		bindingLayout.ForEachRWStorageBuffer([=](crgfx::ShaderStage::T stage, RWStorageBuffers::T id, bindpoint_t bindPoint)
+		{
+			uint32_t index = stage == crgfx::ShaderStage::Mesh ? 0 : 1; // TODO REWORK
+			WriteRWStorageBufferUAV(m_currentState.m_rwStorageBuffers[id], m_shaderResourceCPUDescriptors[uavOffsets[index] + bindPoint]);
+		});
+
+		// Bind shader visible heaps to the command buffer
+		ID3D12DescriptorHeap* shaderResourceShaderVisibleDescriptorHeap = m_shaderResourceShaderVisibleDescriptorStream.GetDescriptorHeap().GetD3D12DescriptorHeap();
+		ID3D12DescriptorHeap* samplerShaderVisibleDescriptorHeap = m_samplerShaderVisibleDescriptorStream.GetDescriptorHeap().GetD3D12DescriptorHeap();
+
+		if (m_shaderResourceDescriptorHeap != shaderResourceShaderVisibleDescriptorHeap || m_samplerDescriptorHeap != samplerShaderVisibleDescriptorHeap)
+		{
+			// One of CBV_SRV_UAV and one of samplers
+			ID3D12DescriptorHeap* descriptorHeaps[] = { shaderResourceShaderVisibleDescriptorHeap, samplerShaderVisibleDescriptorHeap };
+			m_d3d12GraphicsCommandList->SetDescriptorHeaps(2, descriptorHeaps);
+
+			m_shaderResourceDescriptorHeap = shaderResourceShaderVisibleDescriptorHeap;
+			m_samplerDescriptorHeap = samplerShaderVisibleDescriptorHeap;
+		}
+
+		// Handle shader-visible tables
+		crd3d::DescriptorD3D12 cbvShaderVisibleTables[crgfx::ShaderStage::MeshStageCount] = {};
+		crd3d::DescriptorD3D12 srvShaderVisibleTables[crgfx::ShaderStage::MeshStageCount] = {};
+		crd3d::DescriptorD3D12 uavShaderVisibleTables[crgfx::ShaderStage::MeshStageCount] = {};
+		crd3d::DescriptorD3D12 samplerShaderVisibleTables[crgfx::ShaderStage::MeshStageCount] = {};
+
+		crd3d::DescriptorD3D12 shaderResourceShaderVisibleOffset = shaderResourceShaderVisibleTableStart;
+		cbvShaderVisibleTables[meshShaderEntry] = shaderResourceShaderVisibleOffset; shaderResourceShaderVisibleOffset += cbvCount[meshShaderEntry] * shaderResourceDescriptorSize;
+		srvShaderVisibleTables[meshShaderEntry] = shaderResourceShaderVisibleOffset; shaderResourceShaderVisibleOffset += srvCount[meshShaderEntry] * shaderResourceDescriptorSize;
+		uavShaderVisibleTables[meshShaderEntry] = shaderResourceShaderVisibleOffset; shaderResourceShaderVisibleOffset += uavCount[meshShaderEntry] * shaderResourceDescriptorSize;
+
+		cbvShaderVisibleTables[pixelShaderEntry] = shaderResourceShaderVisibleOffset; shaderResourceShaderVisibleOffset += cbvCount[pixelShaderEntry] * shaderResourceDescriptorSize;
+		srvShaderVisibleTables[pixelShaderEntry] = shaderResourceShaderVisibleOffset; shaderResourceShaderVisibleOffset += srvCount[pixelShaderEntry] * shaderResourceDescriptorSize;
+		uavShaderVisibleTables[pixelShaderEntry] = shaderResourceShaderVisibleOffset; shaderResourceShaderVisibleOffset += uavCount[pixelShaderEntry] * shaderResourceDescriptorSize;
+
+		crd3d::DescriptorD3D12 samplerShaderVisibleOffset = samplerShaderVisibleTableStart;
+		samplerShaderVisibleTables[meshShaderEntry] = samplerShaderVisibleOffset; samplerShaderVisibleOffset += samplerCount[meshShaderEntry] * samplerDescriptorSize;
+		samplerShaderVisibleTables[pixelShaderEntry] = samplerShaderVisibleOffset;
+
+		// Vertex shader resources
+		if (cbvCount[meshShaderEntry])
+		{
+			m_d3d12GraphicsCommandList->SetGraphicsRootDescriptorTable(0, cbvShaderVisibleTables[meshShaderEntry].gpuHandle);
+		}
+
+		if (srvCount[meshShaderEntry])
+		{
+			m_d3d12GraphicsCommandList->SetGraphicsRootDescriptorTable(1, srvShaderVisibleTables[meshShaderEntry].gpuHandle);
+		}
+
+		if (uavCount[meshShaderEntry])
+		{
+			m_d3d12GraphicsCommandList->SetGraphicsRootDescriptorTable(2, uavShaderVisibleTables[meshShaderEntry].gpuHandle);
+		}
+
+		if (samplerCount[meshShaderEntry])
+		{
+			m_d3d12GraphicsCommandList->SetGraphicsRootDescriptorTable(3, samplerShaderVisibleTables[meshShaderEntry].gpuHandle);
+		}
+
+		// Pixel shader resources
+
+		if (cbvCount[pixelShaderEntry])
+		{
+			m_d3d12GraphicsCommandList->SetGraphicsRootDescriptorTable(4, cbvShaderVisibleTables[pixelShaderEntry].gpuHandle);
+		}
+
+		if (srvCount[pixelShaderEntry])
+		{
+			m_d3d12GraphicsCommandList->SetGraphicsRootDescriptorTable(5, srvShaderVisibleTables[pixelShaderEntry].gpuHandle);
+		}
+
+		if (uavCount[pixelShaderEntry])
+		{
+			m_d3d12GraphicsCommandList->SetGraphicsRootDescriptorTable(6, uavShaderVisibleTables[pixelShaderEntry].gpuHandle);
+		}
+
+		if (samplerCount[pixelShaderEntry])
+		{
+			m_d3d12GraphicsCommandList->SetGraphicsRootDescriptorTable(7, samplerShaderVisibleTables[pixelShaderEntry].gpuHandle);
+		}
+	}
+
 	void CommandBufferD3D12::BeginPS()
 	{
 		m_d3d12CommandAllocator->Reset();
@@ -818,6 +1002,11 @@ namespace crgfx
 		ID3D12CommandSignature* commandSignature = static_cast<const crgfx::DeviceD3D12*>(m_renderDevice)->GetD3D12DispatchIndirectCommandSignature();
 		ID3D12Resource* resource = static_cast<const HardwareGPUBufferD3D12*>(indirectBuffer)->GetD3D12Resource();
 		m_d3d12GraphicsCommandList->ExecuteIndirect(commandSignature, 1, resource, offset, nullptr, 0);
+	}
+
+	void CommandBufferD3D12::DispatchMeshPS(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ)
+	{
+		m_d3d12GraphicsCommandList->DispatchMesh(threadGroupCountX, threadGroupCountY, threadGroupCountZ);
 	}
 
 	void CommandBufferD3D12::BeginDebugEventPS(const char* eventName, const float4& color)

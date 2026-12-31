@@ -239,6 +239,8 @@ namespace crgfx
 			switch (stage)
 			{
 				case crgfx::ShaderStage::Compute: return 0;
+				case crgfx::ShaderStage::Amplification: return 0; // Overlap with Vertex
+				case crgfx::ShaderStage::Mesh: return 2; // Overlap with Pixel
 				default: return (uint32_t)stage;
 			}
 		}
@@ -408,6 +410,47 @@ namespace crgfx
 		ShaderDebugString m_debugName;
 
 		ShaderBytecodeHandle m_bytecode;
+	};
+
+	class MeshShaderBytecode
+	{
+	public:
+
+		MeshShaderBytecode() {}
+
+		MeshShaderBytecode(const ShaderDebugString& debugName)
+		{
+			m_debugName = debugName;
+		}
+
+		const crstl::span<const ShaderBytecodeHandle> GetBytecodes() const
+		{
+			return crstl::span<const ShaderBytecodeHandle>(m_bytecodes.data(), m_bytecodes.size());
+		}
+
+		void AddBytecode(const ShaderBytecodeHandle& bytecode)
+		{
+			m_bytecodes.push_back(bytecode);
+			m_hash << bytecode->GetHash();
+		}
+
+		CrHash GetHash() const
+		{
+			return m_hash;
+		}
+
+		const char* GetDebugName() const
+		{
+			return m_debugName.c_str();
+		}
+
+	protected:
+
+		ShaderDebugString m_debugName;
+
+		crstl::fixed_vector<ShaderBytecodeHandle, crgfx::ShaderStage::GraphicsStageCount> m_bytecodes;
+
+		CrHash m_hash;
 	};
 };
 

@@ -311,6 +311,7 @@ bool CompileShaderDXC
 		if (compilationDescriptor.graphicsApi == crgfx::GraphicsApi::Vulkan)
 		{
 			arguments.push_back(L"-spirv");
+			arguments.push_back(L"-fspv-target-env=vulkan1.3");
 
 			// Simplify our lives by assuming an unknown format for storage images. Revisit if we come across hardware that doesn't support or benefits greatly from specifying these formats manually
 			arguments.push_back(L"-fspv-use-unknown-image-format");
@@ -320,6 +321,11 @@ bool CompileShaderDXC
 			if (compilationDescriptor.metadata)
 			{
 				arguments.push_back(L"-fspv-preserve-bindings");
+			}
+
+			if (compilationDescriptor.shaderStage == crgfx::ShaderStage::Mesh || compilationDescriptor.shaderStage == crgfx::ShaderStage::Amplification)
+			{
+				arguments.push_back(L"-fspv-extension=SPV_EXT_mesh_shader");
 			}
 		}
 

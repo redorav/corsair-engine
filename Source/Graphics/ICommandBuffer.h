@@ -176,6 +176,8 @@ namespace crgfx
 
 		void BindComputePipelineState(const IComputePipeline* computePipeline);
 
+		void BindMeshPipelineState(const IMeshPipeline* meshPipeline);
+
 		//---------
 		// Commands
 		//---------
@@ -200,6 +202,8 @@ namespace crgfx
 
 		void DispatchIndirect(const IHardwareGPUBuffer* indirectBuffer, uint32_t offset);
 
+		void DispatchMesh(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ);
+
 		void BeginDebugEvent(const char* eventName, const float4& color);
 
 		void EndDebugEvent();
@@ -222,6 +226,8 @@ namespace crgfx
 		void FlushGraphicsRenderState();
 
 		void FlushComputeRenderState();
+
+		void FlushMeshRenderState();
 
 		template<typename MetaType>
 		CrGPUBufferViewT<MetaType> AllocateConstantBuffer();
@@ -264,6 +270,8 @@ namespace crgfx
 
 		virtual void DispatchIndirectPS(const IHardwareGPUBuffer* indirectBuffer, uint32_t offset) = 0;
 
+		virtual void DispatchMeshPS(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ) = 0;
+
 		virtual void BeginDebugEventPS(const char* eventName, const float4& color) = 0;
 
 		virtual void EndDebugEventPS() = 0;
@@ -286,6 +294,8 @@ namespace crgfx
 
 		virtual void FlushComputeRenderStatePS() = 0;
 
+		virtual void FlushMeshRenderStatePS() = 0;
+
 		// TODO Have inline accessors here instead. We need to be able to tell if we're missing
 		// a resource and even bind a dummy one if we have a safe mode
 
@@ -306,11 +316,14 @@ namespace crgfx
 			crgfx::Viewport                 m_viewport;
 			bool                            m_viewportDirty = true;
 
-			const IGraphicsPipeline* m_graphicsPipeline;
+			const IGraphicsPipeline*        m_graphicsPipeline;
 			bool                            m_graphicsPipelineDirty;
 
-			const IComputePipeline* m_computePipeline;
+			const IComputePipeline*         m_computePipeline;
 			bool                            m_computePipelineDirty;
+
+			const IMeshPipeline*            m_meshPipeline;
+			bool                            m_meshPipelineDirty;
 
 			ConstantBufferBinding         m_constantBuffers[ConstantBuffers::Count];
 
@@ -454,6 +467,15 @@ namespace crgfx
 		}
 	}
 
+	inline void ICommandBuffer::BindMeshPipelineState(const IMeshPipeline* meshPipeline)
+	{
+		if (m_currentState.m_meshPipeline != meshPipeline)
+		{
+			m_currentState.m_meshPipeline = meshPipeline;
+			m_currentState.m_meshPipelineDirty = true;
+		}
+	}
+
 	inline void ICommandBuffer::ClearRenderTarget(const crgfx::ITexture* renderTarget, const float4& color, uint32_t mip, uint32_t slice, uint32_t mipCount, uint32_t sliceCount)
 	{
 		ClearRenderTargetPS(renderTarget, color, mip, slice, mipCount, sliceCount);
@@ -497,6 +519,25 @@ namespace crgfx
 		// We cannot add the vertices here because we don't know them
 	}
 
+	inline void ICommandBuffer::DrawIndexedIndirect(const IHardwareGPUBuffer* indirectBuffer, uint32_t offset, uint32_t count)
+	{
+		FlushGraphicsRenderState();
+
+		DrawIndexedIndirectPS(indirectBuffer, offset, count);
+
+		CrRenderingStatistics::AddDrawcall();
+		// We cannot add the vertices here because we don't know them
+	}
+
+	inline void ICommandBuffer::Dispatch(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ)
+	{
+		CrCommandBufferAssertMsg(m_currentState.m_currentRenderPass.type == crgfx::RenderPassType::Compute, "Render pass type must be Compute");
+
+		FlushComputeRenderState();
+
+		DispatchPS(threadGroupCountX, threadGroupCountY, threadGroupCountZ);
+	}
+
 	inline void ICommandBuffer::DispatchTexture1D(uint32_t textureWidth)
 	{
 		uint dispatchThreadX = m_currentState.m_computePipeline->GetGroupSizeX();
@@ -521,16 +562,6 @@ namespace crgfx
 		Dispatch((textureWidth + dispatchThreadX - 1) / dispatchThreadX, (textureHeight + dispatchThreadY - 1) / dispatchThreadY, (textureDepth + dispatchThreadZ - 1) / dispatchThreadZ);
 	}
 
-	inline void ICommandBuffer::DrawIndexedIndirect(const IHardwareGPUBuffer* indirectBuffer, uint32_t offset, uint32_t count)
-	{
-		FlushGraphicsRenderState();
-
-		DrawIndexedIndirectPS(indirectBuffer, offset, count);
-
-		CrRenderingStatistics::AddDrawcall();
-		// We cannot add the vertices here because we don't know them
-	}
-
 	inline void ICommandBuffer::DispatchIndirect(const IHardwareGPUBuffer* indirectBuffer, uint32_t offset)
 	{
 		CrCommandBufferAssertMsg(m_currentState.m_currentRenderPass.type == crgfx::RenderPassType::Compute, "Render pass type must be Compute");
@@ -540,23 +571,26 @@ namespace crgfx
 		DispatchIndirectPS(indirectBuffer, offset);
 	}
 
+	inline void ICommandBuffer::DispatchMesh(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ)
+	{
+		FlushMeshRenderState();
+
+		DispatchMeshPS(threadGroupCountX, threadGroupCountY, threadGroupCountZ);
+	}
+
 	inline void ICommandBuffer::FlushGraphicsRenderState()
 	{
 		FlushGraphicsRenderStatePS();
 	}
 
-	inline void ICommandBuffer::Dispatch(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ)
-	{
-		CrCommandBufferAssertMsg(m_currentState.m_currentRenderPass.type == crgfx::RenderPassType::Compute, "Render pass type must be Compute");
-
-		FlushComputeRenderState();
-
-		DispatchPS(threadGroupCountX, threadGroupCountY, threadGroupCountZ);
-	}
-
 	inline void ICommandBuffer::FlushComputeRenderState()
 	{
 		FlushComputeRenderStatePS();
+	}
+
+	inline void ICommandBuffer::FlushMeshRenderState()
+	{
+		FlushMeshRenderStatePS();
 	}
 
 	inline void ICommandBuffer::BeginDebugEvent(const char* eventName, const float4& color)

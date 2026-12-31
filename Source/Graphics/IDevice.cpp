@@ -326,6 +326,60 @@ namespace crgfx
 		return computePipeline;
 	}
 
+	MeshPipelineHandle IDevice::CreateMeshPipeline(const MeshPipelineDescriptor& pipelineDescriptor, const MeshShaderBytecode& meshShaderBytecode)
+	{
+		CrAssertMsg(meshShaderBytecode.GetBytecodes().size() > 0, "No graphics shader bytecode passed to pipeline creation");
+		CrAssertMsg(pipelineDescriptor.rasterizerState.conservativeRasterization ? SupportsConservativeRasterization() : true, "Must support conservative rasterization");
+
+		const CrHash pipelineHash = pipelineDescriptor.ComputeHash();
+		const CrHash meshShaderHash = meshShaderBytecode.GetHash();
+
+		const CrHash combinedHash = pipelineHash + meshShaderHash;
+
+		const auto& pipelineIter = m_meshPipelines.find(combinedHash.GetHash());
+
+		MeshPipelineHandle meshPipeline;
+
+		if (pipelineIter != m_meshPipelines.end())
+		{
+			meshPipeline = pipelineIter->second;
+		}
+		else
+		{
+			crstl::timer pipelineCreationTime;
+
+			meshPipeline = MeshPipelineHandle(CreateMeshPipelinePS(pipelineDescriptor, meshShaderBytecode));
+
+#if defined(RENDER_DEVICE_LOGS)
+
+			// Print out a message that includes meaningful information
+			const crstl::span<const ShaderBytecodeHandle>& bytecodes = meshShaderBytecode.GetBytecodes();
+
+			// Add entry point names
+			crstl::fixed_string128 entryPoints("(");
+			entryPoints.append(bytecodes[0]->GetEntryPoint().c_str());
+
+			if (bytecodes.size() > 1)
+			{
+				for (uint32_t i = 1; i < bytecodes.size(); ++i)
+				{
+					entryPoints.append(", ");
+					entryPoints.append(bytecodes[i]->GetEntryPoint().c_str());
+				}
+			}
+
+			entryPoints.append(")");
+
+			CrLog("Mesh Pipeline %s created (%f ms)", entryPoints.c_str(), (float)pipelineCreationTime.elapsed().milliseconds());
+
+#endif
+
+			m_meshPipelines.insert(combinedHash.GetHash(), meshPipeline); // Insert in the hashmap
+		}
+
+		return meshPipeline;
+	}
+
 	IGPUQueryPool* IDevice::CreateGPUQueryPool(const GPUQueryPoolDescriptor& queryPoolDescriptor)
 	{
 		return CreateGPUQueryPoolPS(queryPoolDescriptor);

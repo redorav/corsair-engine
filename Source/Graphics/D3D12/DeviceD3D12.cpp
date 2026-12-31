@@ -323,6 +323,14 @@ namespace crgfx
 			__uuidof(ID3D12RootSignature), (void**)&m_d3d12ComputeRootSignature);
 		CrAssertMsg(SUCCEEDED(hResult), "Error creating compute root signature");
 
+		if (m_deviceProperties.features.meshShaders)
+		{
+			const ShaderBytecodeHandle& meshRootSignatureBytecode = renderSystem->GetBuiltinShaderBytecode(CrBuiltinShaders::RootSignatureMesh);
+			hResult = m_d3d12Device->CreateRootSignature(0, meshRootSignatureBytecode->GetBytecode().data(), meshRootSignatureBytecode->GetBytecode().size(),
+				__uuidof(ID3D12RootSignature), (void**)&m_d3d12MeshRootSignature);
+			CrAssertMsg(SUCCEEDED(hResult), "Error creating mesh root signature");
+		}
+
 		// Create command signatures
 
 		// DrawIndirect
@@ -434,6 +442,11 @@ namespace crgfx
 	IComputePipeline* DeviceD3D12::CreateComputePipelinePS(const ComputeShaderBytecode& computeShaderBytecode)
 	{
 		return new ComputePipelineD3D12(this, computeShaderBytecode);
+	}
+
+	IMeshPipeline* DeviceD3D12::CreateMeshPipelinePS(const MeshPipelineDescriptor& pipelineDescriptor, const crgfx::MeshShaderBytecode& meshShaderBytecode)
+	{
+		return new MeshPipelineD3D12(this, pipelineDescriptor, meshShaderBytecode);
 	}
 
 	IGPUQueryPool* DeviceD3D12::CreateGPUQueryPoolPS(const GPUQueryPoolDescriptor& queryPoolDescriptor)

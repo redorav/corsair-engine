@@ -279,7 +279,7 @@ project (ProjectCorsairEngine)
 	AddLibraryIncludes(ImguiLibrary)
 	LinkLibrary(ImguiLibrary)
 
-	-- todo platform filters
+	-- TODO platform filters
 	LinkLibrary(VulkanLibrary)
 	LinkLibrary(D3D12Library)
 	LinkLibrary(WinPixEventRuntimeLibrary)

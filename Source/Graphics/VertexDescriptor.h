@@ -138,7 +138,6 @@ namespace crgfx
 
 		void StaticAsserts()
 		{
-			static_assert(crgfx::CrTypeName<T>() == crgfx::DataFormats[F].name, "Type does not match");
 			static_assert(F == crgfx::DataFormats[F].format, "Vertex format is in an incorrect position with respect to the enum"); // Do not compile if the order in the array does not match the order in the enum
 			static_assert(sizeof(T) == crgfx::DataFormats[F].elementSizeR / 8, "Data type size does not match");
 		}

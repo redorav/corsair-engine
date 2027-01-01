@@ -22,7 +22,7 @@ namespace crntt
 
 	struct EntityID
 	{
-		EntityID() : type(EntityType::Count), instanceID(0) {}
+		EntityID() : instanceID(0), type(EntityType::Count) {}
 
 		explicit EntityID(uint32_t key) : key(key) {}
 
@@ -62,7 +62,12 @@ public:
 
 	CrEntity();
 
-	CrEntity(const crstl::string& name);
+	CrEntity(const crstl::string_view& name);
+
+	void SetPosition(float3 position)
+	{
+		m_transform[3].xyz = position;
+	}
 
 	const float3 GetPosition() const
 	{

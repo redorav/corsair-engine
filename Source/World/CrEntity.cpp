@@ -5,7 +5,7 @@ CrEntity::CrEntity() : CrEntity("")
 
 }
 
-CrEntity::CrEntity(const crstl::string& name)
+CrEntity::CrEntity(const crstl::string_view& name)
 	: m_transform(float4x4::identity())
 	, m_name(name)
 {

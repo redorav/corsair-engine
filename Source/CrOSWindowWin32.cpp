@@ -207,8 +207,6 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	CrOSWindow* osWindow = (CrOSWindow*)::GetWindowLongPtr(hWnd, GWLP_USERDATA);
 
-	LRESULT wndProcResult = 0;
-
 	if (osWindow)
 	{
 		switch (msg)
@@ -487,12 +485,7 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 		}
 	}
 
-	if (wndProcResult == 0)
-	{
-		wndProcResult = ::DefWindowProcW(hWnd, msg, wParam, lParam);
-	}
-
-	return wndProcResult;
+	return ::DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
 WNDCLASSEXW WndClass;
@@ -588,6 +581,8 @@ void CrOSWindow::Initialize()
 	WndClass.lpszMenuName  = nullptr;
 	WndClass.lpszClassName = szClassName;
 	WndClass.hCursor       = ::LoadCursor(NULL, IDC_ARROW);
+	WndClass.hIcon         = (HICON)::LoadImage(ModuleHandle, MAKEINTRESOURCEW(101), IMAGE_ICON, 0, 0, LR_DEFAULTSIZE | LR_SHARED);
+	WndClass.hIconSm       = (HICON)::LoadImage(ModuleHandle, MAKEINTRESOURCEW(101), IMAGE_ICON, 0, 0, LR_DEFAULTSIZE | LR_SHARED);
 
 	if (!RegisterClassExW(&WndClass))
 	{

@@ -1,14 +1,15 @@
 require("premake/corsairengine/dependencies")
 
 -- Directories
-SourceDirectory          = 'Source'
-ToolsDirectory           = 'Tools'
-MathDirectory            = SourceDirectory..'/Math'
-SourceEditorDirectory    = SourceDirectory..'/Editor'
-SourceGraphicsDirectory  = SourceDirectory..'/Graphics'
-SourceShadersDirectory   = SourceGraphicsDirectory..'/Shaders'
-SourceWorldDirectory     = SourceDirectory..'/World'
-WorkspaceDirectory       = 'Workspace/'.._ACTION
+SourceDirectory         = 'Source'
+ToolsDirectory          = 'Tools'
+PlatformDirectory       = 'Platform'
+MathDirectory           = SourceDirectory..'/Math'
+SourceEditorDirectory   = SourceDirectory..'/Editor'
+SourceGraphicsDirectory = SourceDirectory..'/Graphics'
+SourceShadersDirectory  = SourceGraphicsDirectory..'/Shaders'
+SourceWorldDirectory    = SourceDirectory..'/World'
+WorkspaceDirectory      = 'Workspace/'.._ACTION
 
 -- IDE Platform Names
 MSVCWin64    = 'MSVC Win64'
@@ -71,6 +72,8 @@ end
 -- we are interested in using a specific extension or feature.
 function HandleGlobalWarnings()
 
+	filter {}
+
 	filter('toolset:msc*')
 
 		fatalwarnings
@@ -132,7 +135,7 @@ workspace 'Corsair Engine'
 		
 	filter('system:windows')
 		--systemversion(os.winSdkVersion())
-		entrypoint 'mainCRTStartup'
+		entrypoint('mainCRTStartup')
 		defines
 		{
 			-- Define this system-wide so we have no more unexpected surprises
@@ -264,6 +267,13 @@ project (ProjectCorsairEngine)
 		ProjectResource,
 		ProjectWorld
 	}
+	
+	filter('system:windows')
+		files
+		{
+			PlatformDirectory..'/Windows/*.rc',
+			PlatformDirectory..'/Windows/*.ico'
+		}
 	
 	-- Only executables should link to any libraries
 	-- Otherwise we'll get bloated libs and slow link times
@@ -468,7 +478,7 @@ project(ProjectResource)
 	kind('StaticLib')
 	pchheader('Resource/CrResource_pch.h')
 	pchsource(SourceResourceDirectory..'/CrResource_pch.cpp')
-	dependson { ProjectShaders }
+	dependson (ProjectShaders)
 	files
 	{
 		SourceResourceDirectory..'/**'
@@ -505,10 +515,10 @@ project(ProjectCore)
 
 	ExcludePlatformSpecificCode(SourceCoreDirectory)
 	
-	filter { 'system:windows' }
+	filter ('system:windows')
 		files { SourceCoreDirectory..'/**/windows/**' }
 
-	filter { 'system:linux' }
+	filter ('system:linux')
 		files { SourceCoreDirectory..'/**/ansi/**' }
 
 	filter {}

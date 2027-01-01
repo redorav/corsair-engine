@@ -93,6 +93,7 @@ namespace crgfx
 	// Shaders & Pipeline Objects
 	class GraphicsShaderBytecode;
 	class ComputeShaderBytecode;
+	class MeshShaderBytecode;
 
 	// Shader Bytecode
 	class ShaderBytecode;
@@ -104,6 +105,10 @@ namespace crgfx
 
 	class IComputePipeline;
 	using ComputePipelineHandle = crstl::intrusive_ptr<IComputePipeline>;
+
+	class IMeshPipeline;
+	using MeshPipelineHandle = crstl::intrusive_ptr<IMeshPipeline>;
+	struct MeshPipelineDescriptor;
 
 	// GPU Buffers
 	class IHardwareGPUBuffer;

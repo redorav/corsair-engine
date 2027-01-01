@@ -9,10 +9,10 @@
 
 CrCamera::CrCamera() : CrEntity()
 	, m_projection(CameraProjection::Perspective)
+	, m_fovY(60.0f)
 	, m_nearPlane(0.1f)
 	, m_farPlane(100.0f)
 	, m_aspectRatio(1.0f)
-	, m_fovY(60.0f)
 	, m_reverseDepth(true)
 	, m_resolutionWidth(1)
 	, m_resolutionHeight(1)

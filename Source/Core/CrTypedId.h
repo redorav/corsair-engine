@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Core/CrNumericLimits.h"
+#include "crstl/numeric_limits.h"
 
-template<typename T, typename U, U DefaultValueT = CrNumericLimits<U>::max()>
+template<typename T, typename U, U DefaultValueT = crstl::numeric_limits<U>::max()>
 class CrTypedID
 {
 public:
@@ -11,7 +11,7 @@ public:
 
 	enum : U { DefaultValue = DefaultValueT };
 
-	static const U MaxId = CrNumericLimits<U>::max();
+	static const U MaxId = crstl::numeric_limits<U>::max();
 
 	CrTypedID() : id(DefaultValue) {}
 	explicit CrTypedID(U id) : id(id) {}

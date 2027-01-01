@@ -58,6 +58,26 @@ crgfx::GraphicsShaderBytecode CrBuiltinPipelines::GetGraphicsShaderBytecode(CrBu
 	return bytecode;
 }
 
+crgfx::MeshShaderBytecode CrBuiltinPipelines::GetMeshShaderBytecode(CrBuiltinShaders::T meshShaderIndex, CrBuiltinShaders::T pixelShaderIndex)
+{
+	crgfx::IDevice* device = crgfx::GetDevice().get();
+
+	const crgfx::DeviceProperties& properties = device->GetProperties();
+
+	const crgfx::ShaderBytecodeHandle& meshShaderBytecode = crgfx::GetBuiltinShaderBytecode(meshShaderIndex);
+	const crgfx::ShaderBytecodeHandle& pixelShaderBytecode = crgfx::GetBuiltinShaderBytecode(pixelShaderIndex);
+
+	crgfx::ShaderDebugString debugName;
+	debugName += CrBuiltinShaders::GetMetadata(meshShaderIndex, properties.graphicsApi).name.c_str();
+	debugName += "_";
+	debugName += CrBuiltinShaders::GetMetadata(pixelShaderIndex, properties.graphicsApi).name.c_str();
+
+	crgfx::MeshShaderBytecode bytecode(debugName);
+	bytecode.AddBytecode(meshShaderBytecode);
+	bytecode.AddBytecode(pixelShaderBytecode);
+	return bytecode;
+}
+
 crgfx::GraphicsPipelineHandle CrBuiltinPipelines::GetGraphicsPipeline
 (
 	const crgfx::GraphicsPipelineDescriptor& graphicsPipelineDescriptor,
@@ -116,6 +136,33 @@ crgfx::ComputePipelineHandle CrBuiltinPipelines::GetComputePipeline(CrBuiltinCom
 		m_builtinComputePipelines.insert(hash.GetHash(), computePipeline);
 
 		return computePipeline;
+	}
+}
+
+crgfx::MeshPipelineHandle CrBuiltinPipelines::GetMeshPipeline(const crgfx::MeshPipelineDescriptor& meshPipelineDescriptor, CrBuiltinShaders::T meshShaderIndex, CrBuiltinShaders::T pixelShaderIndex)
+{
+	crgfx::IDevice* device = crgfx::GetDevice().get();
+
+	CrHash pipelineHash = meshPipelineDescriptor.ComputeHash();
+	CrHash builtinMeshShaderHash = CrHash(meshShaderIndex);
+	CrHash builtinPixelShaderHash = CrHash(pixelShaderIndex);
+
+	CrHash finalHash = pipelineHash << builtinMeshShaderHash << builtinPixelShaderHash;
+
+	const auto pipelineIter = m_builtinMeshPipelines.find(finalHash.GetHash());
+	if (pipelineIter != m_builtinMeshPipelines.end())
+	{
+		return pipelineIter->second;
+	}
+	else
+	{
+		crgfx::MeshShaderBytecode meshShaderBytecode = GetMeshShaderBytecode(meshShaderIndex, pixelShaderIndex);
+
+		crgfx::MeshPipelineHandle meshPipeline = device->CreateMeshPipeline(meshPipelineDescriptor, meshShaderBytecode);
+		meshPipeline->SetShaderIndices(meshShaderIndex, pixelShaderIndex);
+
+		m_builtinMeshPipelines.insert(finalHash.GetHash(), meshPipeline);
+		return meshPipeline;
 	}
 }
 

@@ -22,6 +22,8 @@ public:
 
 	crgfx::ComputePipelineHandle GetComputePipeline(CrBuiltinCompute::T computeShader);
 
+	crgfx::MeshPipelineHandle GetMeshPipeline(const crgfx::MeshPipelineDescriptor& meshPipelineDescriptor, CrBuiltinShaders::T meshShaderIndex, CrBuiltinShaders::T pixelShaderIndex);
+
 	void RecompileBuiltinPipelines();
 
 	// Ubershader builtin shaders
@@ -38,9 +40,13 @@ private:
 
 	crgfx::GraphicsShaderBytecode GetGraphicsShaderBytecode(CrBuiltinShaders::T vertexShaderIndex, CrBuiltinShaders::T pixelShaderIndex);
 
+	crgfx::MeshShaderBytecode GetMeshShaderBytecode(CrBuiltinShaders::T meshShaderIndex, CrBuiltinShaders::T pixelShaderIndex);
+
 	crstl::open_hashmap<uint64_t, crgfx::GraphicsPipelineHandle> m_builtinGraphicsPipelines;
 
 	crstl::open_hashmap<uint64_t, crgfx::ComputePipelineHandle> m_builtinComputePipelines;
+
+	crstl::open_hashmap<uint64_t, crgfx::MeshPipelineHandle> m_builtinMeshPipelines;
 };
 
 extern CrBuiltinPipelines* BuiltinPipelines;

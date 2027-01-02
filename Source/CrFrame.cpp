@@ -22,9 +22,6 @@
 #include "Graphics/CrCPUStackAllocator.h"
 #include "Graphics/CrImage.h"
 
-#include "Graphics/RenderWorld/CrRenderWorld.h"
-#include "Graphics/RenderWorld/CrModelInstance.h"
-
 #include "Graphics/CrRendererConfig.h"
 #include "Graphics/CommonResources.h"
 
@@ -39,6 +36,7 @@
 
 #include "GeneratedShaders/BuiltinShaders.h"
 
+#include "World/CrWorld.h"
 #include "World/CrCamera.h"
 
 #include "CrOSWindow.h"
@@ -208,10 +206,10 @@ void CrFrame::Initialize(crstl::intrusive_ptr<CrOSWindow> mainWindow)
 
 	m_camera = CrCameraHandle(new CrCamera());
 
-	// Create a render world
-	m_renderWorld = CrRenderWorldHandle(new CrRenderWorld());
+	// Create main world
+	m_world = crntt::WorldHandle(new crntt::World());
 
-	Editor->SetRenderWorld(m_renderWorld);
+	Editor->SetWorld(m_world);
 
 	bool loadData = true;
 
@@ -225,8 +223,8 @@ void CrFrame::Initialize(crstl::intrusive_ptr<CrOSWindow> mainWindow)
 
 		for (uint32_t i = 0; i < numModels; ++i)
 		{
-			CrModelInstanceID modelInstanceId = m_renderWorld->CreateModelInstance();
-			CrModelInstance& modelInstance = m_renderWorld->GetModelInstance(modelInstanceId);
+			crntt::ModelInstanceID modelInstanceID = m_world->CreateModelInstance();
+			crntt::ModelInstance& modelInstance = m_world->GetModelInstance(modelInstanceID);
 
 			float angle = 2.39996322f * i;
 			float radius = 30.0f * i / numModels;
@@ -257,8 +255,8 @@ void CrFrame::Initialize(crstl::intrusive_ptr<CrOSWindow> mainWindow)
 		}
 	}
 
-	m_renderWorld->SetCamera(m_camera);
 
+	m_world->SetActiveCamera(m_camera);
 
 	crgfx::TextureDescriptor rwTextureParams;
 	rwTextureParams.width = 64;
@@ -451,7 +449,7 @@ void CrFrame::Process()
 
 	// TODO We need to rework this once we have windows and views so that these properties are set on the camera when we change things around
 	// For now keep it this way knowing it will be changed
-	m_camera->SetupPerspective(m_swapchain->GetWidth(), m_swapchain->GetHeight(), 0.1f, 1000.0f);
+	m_camera->SetupPerspective(m_swapchain->GetWidth(), m_swapchain->GetHeight(), 0.05f, 10000.0f);
 
 	//--------------
 	// RENDER THREAD
@@ -468,9 +466,9 @@ void CrFrame::Process()
 
 	m_renderingStream->Reset();
 
-	m_renderWorld->BeginRendering(m_renderingStream);
+	m_world->BeginRendering(m_renderingStream);
 
-	m_renderWorld->ComputeVisibilityAndRenderPackets();
+	m_world->ComputeVisibilityAndRenderPackets();
 
 	drawCommandBuffer->Begin();
 
@@ -539,7 +537,7 @@ void CrFrame::Process()
 		commandBuffer->SetViewport(crgfx::Viewport(0.0f, 0.0f, (float)m_gbufferAlbedoAOTexture->GetWidth(), (float)m_gbufferAlbedoAOTexture->GetHeight()));
 		commandBuffer->SetScissor(crgfx::Rectangle(0, 0, m_gbufferAlbedoAOTexture->GetWidth(), m_gbufferAlbedoAOTexture->GetHeight()));
 
-		const CrRenderList& gBufferRenderList = m_renderWorld->GetRenderList(CrRenderListUsage::GBuffer);
+		const CrRenderList& gBufferRenderList = m_world->GetRenderList(CrRenderListUsage::GBuffer);
 
 		CrRenderPacketBatcher renderPacketBatcher(commandBuffer);
 
@@ -607,7 +605,7 @@ void CrFrame::Process()
 		commandBuffer->Draw(3, 1, 0, 0);
 	});
 
-	if (m_renderWorld->HasRenderList(CrRenderListUsage::Transparency))
+	if (m_world->HasRenderList(CrRenderListUsage::Transparency))
 	{
 		m_mainRenderGraph.AddRenderPass(CrRenderGraphString("Transparency Pass"), float4(180, 180, 204, 255) / 255.0f, CrRenderGraphPassType::Graphics,
 		[this](CrRenderGraph& renderGraph)
@@ -620,7 +618,7 @@ void CrFrame::Process()
 			commandBuffer->SetViewport(crgfx::Viewport(0.0f, 0.0f, (float)m_swapchain->GetWidth(), (float)m_swapchain->GetHeight()));
 			commandBuffer->SetScissor(crgfx::Rectangle(0, 0, m_swapchain->GetWidth(), m_swapchain->GetHeight()));
 
-			const CrRenderList& forwardRenderList = m_renderWorld->GetRenderList(CrRenderListUsage::Transparency);
+			const CrRenderList& forwardRenderList = m_world->GetRenderList(CrRenderListUsage::Transparency);
 
 			CrRenderPacketBatcher renderPacketBatcher(commandBuffer);
 			forwardRenderList.ForEachRenderPacket([&](const CrRenderPacket& renderPacket)
@@ -677,7 +675,7 @@ void CrFrame::Process()
 		commandBuffer->Draw(6, 1, 0, 0);
 	});
 
-	if (m_renderWorld->HasRenderList(CrRenderListUsage::EdgeSelection))
+	if (m_world->HasRenderList(CrRenderListUsage::EdgeSelection))
 	{
 		m_mainRenderGraph.AddRenderPass(CrRenderGraphString("Edge Selection Render"), float4(200, 70, 100, 255) / 255.0f, CrRenderGraphPassType::Graphics,
 		[this](CrRenderGraph& renderGraph)
@@ -690,7 +688,7 @@ void CrFrame::Process()
 			commandBuffer->SetViewport(crgfx::Viewport(0.0f, 0.0f, (float)m_swapchain->GetWidth(), (float)m_swapchain->GetHeight()));
 			commandBuffer->SetScissor(crgfx::Rectangle(0, 0, m_swapchain->GetWidth(), m_swapchain->GetHeight()));
 
-			const CrRenderList& edgeSelectionRenderList = m_renderWorld->GetRenderList(CrRenderListUsage::EdgeSelection);
+			const CrRenderList& edgeSelectionRenderList = m_world->GetRenderList(CrRenderListUsage::EdgeSelection);
 
 			CrRenderPacketBatcher renderPacketBatcher(commandBuffer);
 
@@ -821,7 +819,7 @@ void CrFrame::Process()
 		commandBuffer->DispatchIndirect(m_indirectDispatchArguments->GetHardwareBuffer(), 0);
 	});
 	
-	if (m_renderWorld->GetMouseSelectionEnabled())
+	if (m_world->GetMouseSelectionEnabled())
 	{
 		m_mainRenderGraph.AddRenderPass(CrRenderGraphString("Mouse Instance ID"), float4(0.5f, 0.0, 0.5f, 1.0f), CrRenderGraphPassType::Graphics,
 		[&](CrRenderGraph& renderGraph)
@@ -837,7 +835,7 @@ void CrFrame::Process()
 			commandBuffer->SetViewport(crgfx::Viewport(0.0f, 0.0f, (float)debugShaderTexture->GetWidth(), (float)debugShaderTexture->GetHeight()));
 			commandBuffer->SetScissor(crgfx::Rectangle(0, 0, debugShaderTexture->GetWidth(), debugShaderTexture->GetHeight()));
 	
-			const CrRenderList& mouseSelectionRenderList = m_renderWorld->GetRenderList(CrRenderListUsage::MouseSelection);
+			const CrRenderList& mouseSelectionRenderList = m_world->GetRenderList(CrRenderListUsage::MouseSelection);
 	
 			// We don't batch here to get unique ids
 			CrRenderPacketBatcher renderPacketBatcher(commandBuffer);
@@ -928,7 +926,7 @@ void CrFrame::Process()
 	drawCommandBuffer->Submit();
 
 	// Download the mouse selection id
-	if (m_renderWorld->GetMouseSelectionEnabled())
+	if (m_world->GetMouseSelectionEnabled())
 	{
 		device->DownloadBuffer
 		(
@@ -967,7 +965,7 @@ void CrFrame::Process()
 	m_currentCommandBuffer = (m_currentCommandBuffer + 1) % m_drawCmdBuffers.size();
 
 	// Clears render lists
-	m_renderWorld->EndRendering();
+	m_world->EndRendering();
 
 	// Clears all the resources of the render graph
 	m_mainRenderGraph.End();

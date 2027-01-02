@@ -3,7 +3,6 @@
 #include "Core/Input/CrInputManager.h"
 #include "Core/CrFrameTime.h"
 
-#include "Graphics/RenderWorld/CrRenderWorld.h"
 #include "Graphics/CrBuiltinPipelines.h"
 #include "Graphics/CrShapeBuilder.h"
 #include "Graphics/CrMaterial.h"
@@ -47,9 +46,9 @@ CrEditor::CrEditor(const crstl::intrusive_ptr<CrOSWindow>& mainWindow)
 	m_cameraState.focusDistance = m_cameraState.defaultFocusDistance;
 }
 
-void CrEditor::SetRenderWorld(const CrRenderWorldHandle& renderWorld)
+void CrEditor::SetWorld(const crntt::WorldHandle& world)
 {
-	m_renderWorld = renderWorld;
+	m_world = world;
 }
 
 void CrEditor::AddSelectionState(const SelectionState& selectionState)
@@ -59,7 +58,7 @@ void CrEditor::AddSelectionState(const SelectionState& selectionState)
 
 void CrEditor::Update()
 {
-	const CrCameraHandle& camera = m_renderWorld->GetCamera();
+	const CrCameraHandle& camera = m_world->GetActiveCamera();
 
 	float frameDelta = (float)CrFrameTime::GetFrameDelta().seconds();
 
@@ -272,8 +271,8 @@ void CrEditor::Update()
 			// If we have a valid entity, we can start seeing how to react
 			if (selectionState.uniqueInstanceId != 0xffffffff)
 			{
-				CrModelInstanceID instanceId = CrModelInstanceID(selectionState.uniqueInstanceId);
-				const CrModelInstance& modelInstance = m_renderWorld->GetModelInstance(instanceId);
+				crntt::ModelInstanceID instanceId = crntt::ModelInstanceID(selectionState.uniqueInstanceId);
+				const crntt::ModelInstance& modelInstance = m_world->GetModelInstance(instanceId);
 
 				bool isEditorBuiltin = modelInstance.GetIsEditorBuiltin();
 
@@ -325,7 +324,7 @@ void CrEditor::Update()
 						}
 						else
 						{
-							SetSelected(CrModelInstanceID(selectionState.uniqueInstanceId));
+							SetSelected(crntt::ModelInstanceID(selectionState.uniqueInstanceId));
 
 							SpawnManipulator(modelInstance.GetTransform());
 						}
@@ -356,7 +355,7 @@ void CrEditor::Update()
 			for (auto& selectedInstanceData : m_selectedInstances)
 			{
 				SelectedInstanceState& selectionData = selectedInstanceData.second;
-				const CrModelInstance& modelInstance = m_renderWorld->GetModelInstance(selectionData.modelInstanceId);
+				const crntt::ModelInstance& modelInstance = m_world->GetModelInstance(selectionData.modelInstanceId);
 				selectionData.initialTransform = modelInstance.GetTransform();
 			}
 
@@ -367,7 +366,7 @@ void CrEditor::Update()
 		{
 			for (const auto& selectedInstance : m_selectedInstances)
 			{
-				m_renderWorld->DestroyModelInstance(selectedInstance.second.modelInstanceId);
+				m_world->DestroyModelInstance(selectedInstance.second.modelInstanceId);
 			}
 
 			m_selectedInstances.clear();
@@ -378,7 +377,7 @@ void CrEditor::Update()
 		bool requestMouseSelection = mouseState.buttonPressed[MouseButton::Left] && !isLeftAltHeld; // We use left alt for navigation, so we want to avoid clicking on things
 
 		crgfx::Rectangle mouseRectangle(mouseState.position.x, mouseState.position.y, 1, 1);
-		m_renderWorld->SetMouseSelectionEnabled(requestMouseSelection, mouseRectangle);
+		m_world->SetMouseSelectionEnabled(requestMouseSelection, mouseRectangle);
 	}
 }
 
@@ -490,19 +489,19 @@ void CrEditor::SpawnManipulator(const float4x4& initialTransform)
 		CrRenderModelHandle xyPlaneRenderModel = CrRenderModelHandle(new CrRenderModel(xyPlaneDescriptor));
 		CrRenderModelHandle yzPlaneRenderModel = CrRenderModelHandle(new CrRenderModel(yzPlaneDescriptor));
 
-		m_manipulator->xAxis = m_renderWorld->CreateModelInstance();
-		m_manipulator->yAxis = m_renderWorld->CreateModelInstance();
-		m_manipulator->zAxis = m_renderWorld->CreateModelInstance();
-		m_manipulator->xzPlane = m_renderWorld->CreateModelInstance();
-		m_manipulator->xyPlane = m_renderWorld->CreateModelInstance();
-		m_manipulator->yzPlane = m_renderWorld->CreateModelInstance();
+		m_manipulator->xAxis = m_world->CreateModelInstance();
+		m_manipulator->yAxis = m_world->CreateModelInstance();
+		m_manipulator->zAxis = m_world->CreateModelInstance();
+		m_manipulator->xzPlane = m_world->CreateModelInstance();
+		m_manipulator->xyPlane = m_world->CreateModelInstance();
+		m_manipulator->yzPlane = m_world->CreateModelInstance();
 
-		CrModelInstance& xAxisModel  = m_renderWorld->GetModelInstance(m_manipulator->xAxis);
-		CrModelInstance& yAxisModel  = m_renderWorld->GetModelInstance(m_manipulator->yAxis);
-		CrModelInstance& zAxisModel  = m_renderWorld->GetModelInstance(m_manipulator->zAxis);
-		CrModelInstance& xzAxisModel = m_renderWorld->GetModelInstance(m_manipulator->xzPlane);
-		CrModelInstance& xyAxisModel = m_renderWorld->GetModelInstance(m_manipulator->xyPlane);
-		CrModelInstance& yzAxisModel = m_renderWorld->GetModelInstance(m_manipulator->yzPlane);
+		crntt::ModelInstance& xAxisModel  = m_world->GetModelInstance(m_manipulator->xAxis);
+		crntt::ModelInstance& yAxisModel  = m_world->GetModelInstance(m_manipulator->yAxis);
+		crntt::ModelInstance& zAxisModel  = m_world->GetModelInstance(m_manipulator->zAxis);
+		crntt::ModelInstance& xzAxisModel = m_world->GetModelInstance(m_manipulator->xzPlane);
+		crntt::ModelInstance& xyAxisModel = m_world->GetModelInstance(m_manipulator->xyPlane);
+		crntt::ModelInstance& yzAxisModel = m_world->GetModelInstance(m_manipulator->yzPlane);
 
 		xAxisModel.SetRenderModel(xAxisRenderModel);
 		yAxisModel.SetRenderModel(yAxisRenderModel);
@@ -511,7 +510,7 @@ void CrEditor::SpawnManipulator(const float4x4& initialTransform)
 		xyAxisModel.SetRenderModel(xyPlaneRenderModel);
 		yzAxisModel.SetRenderModel(yzPlaneRenderModel);
 
-		//m_renderWorld->SetMaterial();
+		//m_world->SetMaterial();
 
 		xAxisModel.SetIsConstantSizeOnScreen(true);
 		yAxisModel.SetIsConstantSizeOnScreen(true);
@@ -537,12 +536,12 @@ void CrEditor::RemoveManipulator()
 {
 	if (m_manipulator)
 	{
-		m_renderWorld->DestroyModelInstance(m_manipulator->xAxis);
-		m_renderWorld->DestroyModelInstance(m_manipulator->yAxis);
-		m_renderWorld->DestroyModelInstance(m_manipulator->zAxis);
-		m_renderWorld->DestroyModelInstance(m_manipulator->xzPlane);
-		m_renderWorld->DestroyModelInstance(m_manipulator->xyPlane);
-		m_renderWorld->DestroyModelInstance(m_manipulator->yzPlane);
+		m_world->DestroyModelInstance(m_manipulator->xAxis);
+		m_world->DestroyModelInstance(m_manipulator->yAxis);
+		m_world->DestroyModelInstance(m_manipulator->zAxis);
+		m_world->DestroyModelInstance(m_manipulator->xzPlane);
+		m_world->DestroyModelInstance(m_manipulator->xyPlane);
+		m_world->DestroyModelInstance(m_manipulator->yzPlane);
 		m_manipulator = nullptr;
 	}
 }
@@ -596,7 +595,7 @@ void CrEditor::TranslateManipulator(const MouseState& mouseState)
 	for (const auto& selectedInstanceData : m_selectedInstances)
 	{
 		const SelectedInstanceState& selectionData = selectedInstanceData.second;
-		CrModelInstance& modelInstance = m_renderWorld->GetModelInstance(selectionData.modelInstanceId);
+		crntt::ModelInstance& modelInstance = m_world->GetModelInstance(selectionData.modelInstanceId);
 		float3 newPosition = selectionData.initialTransform[3].xyz + translationDelta;
 		modelInstance.SetPosition(newPosition);
 	}
@@ -606,12 +605,12 @@ void CrEditor::SetManipulatorTransform(const float4x4& transform)
 {
 	m_manipulator->transformMtx = transform;
 
-	CrModelInstance& xAxisModelInstance = m_renderWorld->GetModelInstance(m_manipulator->xAxis);
-	CrModelInstance& yAxisModelInstance = m_renderWorld->GetModelInstance(m_manipulator->yAxis);
-	CrModelInstance& zAxisModelInstance = m_renderWorld->GetModelInstance(m_manipulator->zAxis);
-	CrModelInstance& xzPlaneModelInstance = m_renderWorld->GetModelInstance(m_manipulator->xzPlane);
-	CrModelInstance& xyPlaneModelInstance = m_renderWorld->GetModelInstance(m_manipulator->xyPlane);
-	CrModelInstance& yzPlaneModelInstance = m_renderWorld->GetModelInstance(m_manipulator->yzPlane);
+	crntt::ModelInstance& xAxisModelInstance = m_world->GetModelInstance(m_manipulator->xAxis);
+	crntt::ModelInstance& yAxisModelInstance = m_world->GetModelInstance(m_manipulator->yAxis);
+	crntt::ModelInstance& zAxisModelInstance = m_world->GetModelInstance(m_manipulator->zAxis);
+	crntt::ModelInstance& xzPlaneModelInstance = m_world->GetModelInstance(m_manipulator->xzPlane);
+	crntt::ModelInstance& xyPlaneModelInstance = m_world->GetModelInstance(m_manipulator->xyPlane);
+	crntt::ModelInstance& yzPlaneModelInstance = m_world->GetModelInstance(m_manipulator->yzPlane);
 
 	xAxisModelInstance.SetTransform(transform);
 	yAxisModelInstance.SetTransform(transform);
@@ -621,15 +620,15 @@ void CrEditor::SetManipulatorTransform(const float4x4& transform)
 	yzPlaneModelInstance.SetTransform(transform);
 }
 
-void CrEditor::SetSelected(CrModelInstanceID instanceId)
+void CrEditor::SetSelected(crntt::ModelInstanceID instanceId)
 {
 	ClearSelectedInstances();
 	AddSelected(instanceId);
 }
 
-void CrEditor::ToggleSelected(CrModelInstanceID instanceId)
+void CrEditor::ToggleSelected(crntt::ModelInstanceID instanceId)
 {
-	const CrModelInstance& modelInstance = m_renderWorld->GetModelInstance(instanceId);
+	const crntt::ModelInstance& modelInstance = m_world->GetModelInstance(instanceId);
 
 	if (!modelInstance.GetIsEditorBuiltin())
 	{
@@ -644,14 +643,14 @@ void CrEditor::ToggleSelected(CrModelInstanceID instanceId)
 	}
 }
 
-bool CrEditor::GetIsSelected(CrModelInstanceID instanceId)
+bool CrEditor::GetIsSelected(crntt::ModelInstanceID instanceId)
 {
 	return m_selectedInstances.find(instanceId.id) != m_selectedInstances.end();
 }
 
-void CrEditor::AddSelected(CrModelInstanceID instanceId)
+void CrEditor::AddSelected(crntt::ModelInstanceID instanceId)
 {
-	CrModelInstance& modelInstance = m_renderWorld->GetModelInstance(instanceId);
+	crntt::ModelInstance& modelInstance = m_world->GetModelInstance(instanceId);
 
 	modelInstance.SetIsEdgeHighlight(true);
 
@@ -661,9 +660,9 @@ void CrEditor::AddSelected(CrModelInstanceID instanceId)
 	m_selectedInstances.insert(instanceId.id, state);
 }
 
-void CrEditor::RemoveSelected(CrModelInstanceID instanceId)
+void CrEditor::RemoveSelected(crntt::ModelInstanceID instanceId)
 {
-	m_renderWorld->GetModelInstance(instanceId).SetIsEdgeHighlight(false);
+	m_world->GetModelInstance(instanceId).SetIsEdgeHighlight(false);
 	m_selectedInstances.erase(instanceId.id);
 }
 
@@ -671,7 +670,7 @@ void CrEditor::ClearSelectedInstances()
 {
 	for (auto& selectedInstance : m_selectedInstances)
 	{
-		CrModelInstance& modelInstance = m_renderWorld->GetModelInstance(selectedInstance.second.modelInstanceId);
+		crntt::ModelInstance& modelInstance = m_world->GetModelInstance(selectedInstance.second.modelInstanceId);
 		modelInstance.SetIsEdgeHighlight(false);
 	}
 
@@ -701,7 +700,7 @@ float3 CrEditor::ComputeSelectionPosition() const
 // Compute closest point in axis to current world position
 float3 CrEditor::ComputeClosestPointToAxis(float2 mousePixel, float3 axisPositionWorld, float3 axisDirectionWorld)
 {
-	const CrCameraHandle& camera = m_renderWorld->GetCamera();
+	const CrCameraHandle& camera = m_world->GetActiveCamera();
 
 	// Manipulator start position in world space
 	float3 axisStartWorld = axisPositionWorld;
@@ -731,6 +730,7 @@ float3 CrEditor::ComputeClosestPointToAxis(float2 mousePixel, float3 axisPositio
 
 	float t;
 	float2 closestPointMouseToRay = ClosestPointToRay(mousePixel, manipulatorStartPixel.xy, manipulatorAxisPixel.xy, t);
+	(void)closestPointMouseToRay;
 
 	// Perspective-correct interpolation between the world positions. We need this because we found a t in pixel space, and cannot be used directly
 	float3 interpolatedWorldPositionInvZ = lerp(axisStartWorld / manipulatorStartView.z, axisEndWorld / manipulatorEndView.z, t);
@@ -744,7 +744,7 @@ float3 CrEditor::ComputeClosestPointToAxis(float2 mousePixel, float3 axisPositio
 
 float3 CrEditor::ComputeClosestPointToPlane(float2 mousePixel, float3 planePositionWorld, float3 planeNormalWorld)
 {
-	const CrCameraHandle& camera = m_renderWorld->GetCamera();
+	const CrCameraHandle& camera = m_world->GetActiveCamera();
 
 	float2 mouseNdc = (mousePixel / float2(camera->GetResolutionWidth(), camera->GetResolutionHeight())) * float2(2.0f, -2.0f) + float2(-1.0f, 1.0f);
 

@@ -22,15 +22,24 @@ namespace crntt
 
 	struct EntityID
 	{
-		EntityID() : instanceID(0), type(EntityType::Count) {}
+		typedef uint32_t id_type;
+
+		EntityID() : id(0), type(EntityType::Count) {}
+
+		EntityID(uint32_t id, EntityType::T type) : id(id), type(type) {}
 
 		explicit EntityID(uint32_t key) : key(key) {}
+
+		bool operator == (EntityID other) const
+		{
+			return key == other.key;
+		}
 
 		union
 		{
 			struct
 			{
-				uint32_t instanceID : 24;
+				uint32_t id : 24;
 				EntityType::T type : 8;
 			};
 
@@ -39,6 +48,13 @@ namespace crntt
 	};
 
 	static_assert(sizeof(EntityID) == sizeof(uint32_t), "");
+
+	struct ModelInstanceID : public EntityID
+	{
+		ModelInstanceID() : EntityID(0, EntityType::ModelInstance) {}
+
+		ModelInstanceID(uint32_t id) : EntityID(id, EntityType::ModelInstance) {}
+	};
 };
 
 // Properties that only the editor is allowed to modify and won't be available in-game

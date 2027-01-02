@@ -2,8 +2,8 @@
 
 #include "Graphics/CrGraphicsForwardDeclarations.h"
 #include "Graphics/CrGraphics.h"
-#include "Graphics/RenderWorld/CrModelInstance.h"
 
+#include "World/CrWorld.h"
 
 #include "Core/Input/CrInputManager.h"
 
@@ -41,19 +41,19 @@ struct CrManipulator
 {
 	float4x4 transformMtx;
 
-	CrModelInstanceID xAxis;
-	CrModelInstanceID yAxis;
-	CrModelInstanceID zAxis;
-	CrModelInstanceID xzPlane;
-	CrModelInstanceID xyPlane;
-	CrModelInstanceID yzPlane;
+	crntt::ModelInstanceID xAxis;
+	crntt::ModelInstanceID yAxis;
+	crntt::ModelInstanceID zAxis;
+	crntt::ModelInstanceID xzPlane;
+	crntt::ModelInstanceID xyPlane;
+	crntt::ModelInstanceID yzPlane;
 };
 
 // Properties of instances that are currently selected. We use this to be able to transform
 // relative to their original state instead of accumulating which can produce drift
 struct SelectedInstanceState
 {
-	CrModelInstanceID modelInstanceId;
+	crntt::ModelInstanceID modelInstanceId;
 
 	float4x4 initialTransform;
 };
@@ -91,7 +91,7 @@ public:
 
 	static void Deinitialize();
 
-	void SetRenderWorld(const CrRenderWorldHandle& renderWorld);
+	void SetWorld(const crntt::WorldHandle& world);
 
 	void AddSelectionState(const SelectionState& selectionState);
 
@@ -111,15 +111,15 @@ private:
 
 	// Selection functionality
 
-	void SetSelected(CrModelInstanceID instanceId);
+	void SetSelected(crntt::ModelInstanceID instanceId);
 
-	void ToggleSelected(CrModelInstanceID instanceId);
+	void ToggleSelected(crntt::ModelInstanceID instanceId);
 
-	bool GetIsSelected(CrModelInstanceID instanceId);
+	bool GetIsSelected(crntt::ModelInstanceID instanceId);
 
-	void AddSelected(CrModelInstanceID instanceId);
+	void AddSelected(crntt::ModelInstanceID instanceId);
 
-	void RemoveSelected(CrModelInstanceID instanceId);
+	void RemoveSelected(crntt::ModelInstanceID instanceId);
 
 	void ClearSelectedInstances();
 
@@ -133,13 +133,13 @@ private:
 
 	float3 ComputeClosestPointMouseToManipulator(const MouseState& mouseState);
 
-	CrRenderWorldHandle m_renderWorld;
+	crntt::WorldHandle m_world;
 	
 	// Manipulator and selection related variables
 
 	crstl::vector<SelectionState> m_selectionStateQueue;
 
-	crstl::open_hashmap<CrModelInstanceID::type, SelectedInstanceState> m_selectedInstances;
+	crstl::open_hashmap<crntt::ModelInstanceID::id_type, SelectedInstanceState> m_selectedInstances;
 
 	// Pointer to a currently spawned manipulator
 	crstl::unique_ptr<CrManipulator> m_manipulator;

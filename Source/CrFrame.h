@@ -3,7 +3,7 @@
 #include "Graphics/CrGraphicsForwardDeclarations.h"
 #include "Graphics/CrRenderGraph.h"
 #include "Graphics/CrBuiltinPipelines.h"
-#include "Graphics/RenderWorld/CrRenderWorld.h"
+#include "Graphics/CrCPUStackAllocator.h"
 
 #include "GeneratedShaders/ShaderMetadata.h"
 
@@ -13,6 +13,13 @@
 namespace GBufferDebugMode { enum T : uint32_t; }
 
 class CrOSWindow;
+
+// TODO Move to forward declarations
+namespace crntt
+{
+	class World;
+	using WorldHandle = crstl::intrusive_ptr<World>;
+};
 
 class CrFrame
 {
@@ -108,7 +115,7 @@ private:
 
 	CameraCB m_cameraConstantData;
 
-	CrRenderWorldHandle m_renderWorld;
+	crntt::WorldHandle m_world;
 
 	CrRenderGraph m_mainRenderGraph;
 

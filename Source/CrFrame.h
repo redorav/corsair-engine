@@ -111,7 +111,7 @@ private:
 
 	uint32_t m_currentWindowHeight;
 
-	CrCameraHandle m_camera;
+	crntt::CameraHandle m_camera;
 
 	CameraCB m_cameraConstantData;
 

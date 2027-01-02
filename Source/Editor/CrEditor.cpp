@@ -58,7 +58,7 @@ void CrEditor::AddSelectionState(const SelectionState& selectionState)
 
 void CrEditor::Update()
 {
-	const CrCameraHandle& camera = m_world->GetActiveCamera();
+	const crntt::CameraHandle& camera = m_world->GetActiveCamera();
 
 	float frameDelta = (float)CrFrameTime::GetFrameDelta().seconds();
 
@@ -700,7 +700,7 @@ float3 CrEditor::ComputeSelectionPosition() const
 // Compute closest point in axis to current world position
 float3 CrEditor::ComputeClosestPointToAxis(float2 mousePixel, float3 axisPositionWorld, float3 axisDirectionWorld)
 {
-	const CrCameraHandle& camera = m_world->GetActiveCamera();
+	const crntt::CameraHandle& camera = m_world->GetActiveCamera();
 
 	// Manipulator start position in world space
 	float3 axisStartWorld = axisPositionWorld;
@@ -744,7 +744,7 @@ float3 CrEditor::ComputeClosestPointToAxis(float2 mousePixel, float3 axisPositio
 
 float3 CrEditor::ComputeClosestPointToPlane(float2 mousePixel, float3 planePositionWorld, float3 planeNormalWorld)
 {
-	const CrCameraHandle& camera = m_world->GetActiveCamera();
+	const crntt::CameraHandle& camera = m_world->GetActiveCamera();
 
 	float2 mouseNdc = (mousePixel / float2(camera->GetResolutionWidth(), camera->GetResolutionHeight())) * float2(2.0f, -2.0f) + float2(-1.0f, 1.0f);
 

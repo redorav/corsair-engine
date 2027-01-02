@@ -7,193 +7,196 @@
 #include "hlsl++/quaternion.h"
 #include "hlsl++/matrix_float.h"
 
-CrCamera::CrCamera() : CrEntity()
-	, m_projection(CameraProjection::Perspective)
-	, m_fovY(60.0f)
-	, m_nearPlane(0.1f)
-	, m_farPlane(100.0f)
-	, m_aspectRatio(1.0f)
-	, m_reverseDepth(true)
-	, m_resolutionWidth(1)
-	, m_resolutionHeight(1)
-	, m_world2ViewMatrix(float4x4::identity())
-	, m_view2ProjectionMatrix(float4x4::identity())
+namespace crntt
 {
-	m_transform[0].xyz = float3(0, 0, 1);
-	m_transform[1].xyz = float3(0, 1, 0);
-	m_transform[2].xyz = float3(1, 0, 0);
-}
-
-CrCamera::CrCamera(uint32_t resolutionWidth, uint32_t resolutionHeight, float nearPlane, float farPlane) : CrEntity()
-{
-	SetupPerspective(resolutionWidth, resolutionHeight, nearPlane, farPlane);
-}
-
-void CrCamera::SetupPerspective(uint32_t resolutionWidth, uint32_t resolutionHeight, float nearPlane, float farPlane)
-{
-	// Create a new perspective projection matrix. The height will stay the same while the width will vary as per aspect ratio.
-	m_aspectRatio = (float)resolutionWidth / (float)resolutionHeight;
-	//float left = -aspectRatio;
-	//float right = aspectRatio;
-	//float bottom = -1.0f;
-	//float top = 1.0f;
-
-	static float fovY = 60.0f;
-
-	m_projection = CameraProjection::Perspective;
-
-	m_resolutionWidth = resolutionWidth;
-
-	m_resolutionHeight = resolutionHeight;
-
-	m_nearPlane = nearPlane;
-
-	m_farPlane = farPlane;
-
-	frustum cameraFrustum = frustum::field_of_view_y(radians(fovY), m_aspectRatio, nearPlane, farPlane);
-
-	m_nearPlaneWidth = cameraFrustum.width();
-
-	m_nearPlaneHeight = cameraFrustum.height();
-
-	m_view2ProjectionMatrix = float4x4::perspective(projection(cameraFrustum, zclip::zero, zdirection::reverse, zplane::finite));
-
-	m_projection2ViewMatrix = inverse(m_view2ProjectionMatrix);
-}
-
-void CrCamera::UpdateMatrices()
-{
-	const float4x4& view2WorldMatrix = m_transform;
-
-	m_world2ViewMatrix = inverse(view2WorldMatrix);
-
-	m_world2ProjectionMatrix = mul(m_world2ViewMatrix, m_view2ProjectionMatrix);
-
-	m_projection2WorldMatrix = mul(m_projection2ViewMatrix, view2WorldMatrix);
-}
-
-float4 CrCamera::ComputeLinearizationParams() const
-{
-	float projectionParamsX = 1.0f;
-	float projectionParamsY = 1.0f;
-	float projectionParamsZ = 1.0f;
-	float projectionParamsW = 0.0f;
-
-	if (m_projection == CameraProjection::Orthographic)
+	Camera::Camera() : CrEntity()
+		, m_projection(CameraProjection::Perspective)
+		, m_fovY(60.0f)
+		, m_nearPlane(0.1f)
+		, m_farPlane(100.0f)
+		, m_aspectRatio(1.0f)
+		, m_reverseDepth(true)
+		, m_resolutionWidth(1)
+		, m_resolutionHeight(1)
+		, m_world2ViewMatrix(float4x4::identity())
+		, m_view2ProjectionMatrix(float4x4::identity())
 	{
-		if (m_reverseDepth)
+		m_transform[0].xyz = float3(0, 0, 1);
+		m_transform[1].xyz = float3(0, 1, 0);
+		m_transform[2].xyz = float3(1, 0, 0);
+	}
+
+	Camera::Camera(uint32_t resolutionWidth, uint32_t resolutionHeight, float nearPlane, float farPlane) : CrEntity()
+	{
+		SetupPerspective(resolutionWidth, resolutionHeight, nearPlane, farPlane);
+	}
+
+	void Camera::SetupPerspective(uint32_t resolutionWidth, uint32_t resolutionHeight, float nearPlane, float farPlane)
+	{
+		// Create a new perspective projection matrix. The height will stay the same while the width will vary as per aspect ratio.
+		m_aspectRatio = (float)resolutionWidth / (float)resolutionHeight;
+		//float left = -aspectRatio;
+		//float right = aspectRatio;
+		//float bottom = -1.0f;
+		//float top = 1.0f;
+
+		static float fovY = 60.0f;
+
+		m_projection = CameraProjection::Perspective;
+
+		m_resolutionWidth = resolutionWidth;
+
+		m_resolutionHeight = resolutionHeight;
+
+		m_nearPlane = nearPlane;
+
+		m_farPlane = farPlane;
+
+		frustum cameraFrustum = frustum::field_of_view_y(radians(fovY), m_aspectRatio, nearPlane, farPlane);
+
+		m_nearPlaneWidth = cameraFrustum.width();
+
+		m_nearPlaneHeight = cameraFrustum.height();
+
+		m_view2ProjectionMatrix = float4x4::perspective(projection(cameraFrustum, zclip::zero, zdirection::reverse, zplane::finite));
+
+		m_projection2ViewMatrix = inverse(m_view2ProjectionMatrix);
+	}
+
+	void Camera::UpdateMatrices()
+	{
+		const float4x4& view2WorldMatrix = m_transform;
+
+		m_world2ViewMatrix = inverse(view2WorldMatrix);
+
+		m_world2ProjectionMatrix = mul(m_world2ViewMatrix, m_view2ProjectionMatrix);
+
+		m_projection2WorldMatrix = mul(m_projection2ViewMatrix, view2WorldMatrix);
+	}
+
+	float4 Camera::ComputeLinearizationParams() const
+	{
+		float projectionParamsX = 1.0f;
+		float projectionParamsY = 1.0f;
+		float projectionParamsZ = 1.0f;
+		float projectionParamsW = 0.0f;
+
+		if (m_projection == CameraProjection::Orthographic)
 		{
-			projectionParamsX = m_farPlane;
-			projectionParamsW = (m_farPlane - m_nearPlane);
+			if (m_reverseDepth)
+			{
+				projectionParamsX = m_farPlane;
+				projectionParamsW = (m_farPlane - m_nearPlane);
+			}
+			else
+			{
+				projectionParamsX = m_nearPlane;
+				projectionParamsW = (m_nearPlane - m_farPlane);
+			}
 		}
 		else
 		{
-			projectionParamsX = m_nearPlane;
-			projectionParamsW = (m_nearPlane - m_farPlane);
+			// This is the most stable set of parameters that can reconstruct the depth with very large far planes
+			// Other implementations fail due to catastrophic cancellation or other floating point inaccuracies
+			if (m_reverseDepth)
+			{
+				projectionParamsX = m_farPlane * m_nearPlane;
+				projectionParamsY = m_farPlane - m_nearPlane;
+				projectionParamsZ = m_nearPlane;
+			}
+			else
+			{
+				projectionParamsX = m_farPlane * m_nearPlane;
+				projectionParamsY = m_nearPlane - m_farPlane;
+				projectionParamsZ = m_farPlane;
+			}
 		}
+
+		return float4(projectionParamsX, projectionParamsY, projectionParamsZ, projectionParamsW);
 	}
-	else
+
+	float4 Camera::ComputeBackprojectionParams(const float4x4& view2ProjectionMatrix)
 	{
-		// This is the most stable set of parameters that can reconstruct the depth with very large far planes
-		// Other implementations fail due to catastrophic cancellation or other floating point inaccuracies
-		if (m_reverseDepth)
-		{
-			projectionParamsX = m_farPlane * m_nearPlane;
-			projectionParamsY = m_farPlane - m_nearPlane;
-			projectionParamsZ = m_nearPlane;
-		}
-		else
-		{
-			projectionParamsX = m_farPlane * m_nearPlane;
-			projectionParamsY = m_nearPlane - m_farPlane;
-			projectionParamsZ = m_farPlane;
-		}
+		float4 backprojectionParams
+		(
+			// Take from clip space to view space
+			1.0f / view2ProjectionMatrix._m00,
+			1.0f / view2ProjectionMatrix._m11,
+
+			// Take camera offset into account
+			-view2ProjectionMatrix._m20 / view2ProjectionMatrix._m00,
+			-view2ProjectionMatrix._m21 / view2ProjectionMatrix._m11
+		);
+
+		return backprojectionParams;
 	}
 
-	return float4(projectionParamsX, projectionParamsY, projectionParamsZ, projectionParamsW);
-}
+	void Camera::Translate(const float3& t)
+	{
+		m_transform[3].xyz += t;
+	}
 
-float4 CrCamera::ComputeBackprojectionParams(const float4x4& view2ProjectionMatrix)
-{
-	float4 backprojectionParams
-	(
-		// Take from clip space to view space
-		1.0f / view2ProjectionMatrix._m00,
-		1.0f / view2ProjectionMatrix._m11,
+	void Camera::SetPosition(const float3& p)
+	{
+		m_transform[3].xyz = p;
+	}
 
-		// Take camera offset into account
-		-view2ProjectionMatrix._m20 / view2ProjectionMatrix._m00,
-		-view2ProjectionMatrix._m21 / view2ProjectionMatrix._m11
-	);
+	void Camera::SetCameraRotationVectors(float3 forwardVector, float3 rightVector, float3 upVector)
+	{
+		m_transform[0].xyz = rightVector;
+		m_transform[1].xyz = upVector;
+		m_transform[2].xyz = forwardVector;
+	}
 
-	return backprojectionParams;
-}
+	void Camera::SetNearPlaneWidth(float filmWidth)
+	{
+		m_nearPlaneWidth = filmWidth;
+	}
 
-void CrCamera::Translate(const float3& t)
-{
-	m_transform[3].xyz += t;
-}
+	float Camera::GetNearPlaneWidth() const
+	{
+		return m_nearPlaneWidth;
+	}
 
-void CrCamera::SetPosition(const float3& p)
-{
-	m_transform[3].xyz = p;
-}
+	void Camera::SetNearPlaneHeight(float filmHeight)
+	{
+		m_nearPlaneHeight = filmHeight;
+	}
 
-void CrCamera::SetCameraRotationVectors(float3 forwardVector, float3 rightVector, float3 upVector)
-{
-	m_transform[0].xyz = rightVector;
-	m_transform[1].xyz = upVector;
-	m_transform[2].xyz = forwardVector;
-}
+	float Camera::GetNearPlaneHeight() const
+	{
+		return m_nearPlaneHeight;
+	}
 
-void CrCamera::SetNearPlaneWidth(float filmWidth)
-{
-	m_nearPlaneWidth = filmWidth;
-}
+	void Camera::SetVerticalFieldOfView(float fovY)
+	{
+		m_fovY = fovY;
+	}
 
-float CrCamera::GetNearPlaneWidth() const
-{
-	return m_nearPlaneWidth;
-}
+	float3 Camera::ProjectWorldSpacePosition(float3 worldSpacePosition)
+	{
+		float4 viewSpacePosition = mul(float4(worldSpacePosition, 1.0f), m_world2ViewMatrix);
+		float4 homogeneousSpacePosition = mul(viewSpacePosition, m_view2ProjectionMatrix);
+		float3 ndcSpacePosition = homogeneousSpacePosition.xyz / homogeneousSpacePosition.w;
+		return ndcSpacePosition;
+	}
 
-void CrCamera::SetNearPlaneHeight(float filmHeight)
-{
-	m_nearPlaneHeight = filmHeight;
-}
+	float3 Camera::ProjectViewSpacePosition(float3 viewSpacePosition)
+	{
+		float4 homogeneousSpacePosition = mul(float4(viewSpacePosition, 1.0f), m_view2ProjectionMatrix);
+		float3 ndcSpacePosition = homogeneousSpacePosition.xyz / homogeneousSpacePosition.w;
+		return ndcSpacePosition;
+	}
 
-float CrCamera::GetNearPlaneHeight() const
-{
-	return m_nearPlaneHeight;
-}
+	float3 Camera::GetViewRay(float2 ndcSpacePosition)
+	{
+		// Create a ray whose depth is the near plane
+		float4 ndcPositionExtended(ndcSpacePosition, m_nearPlane, 1.0f);
 
-void CrCamera::SetVerticalFieldOfView(float fovY)
-{
-	m_fovY = fovY;
-}
+		// Unproject using the full projection matrix
+		float4 viewSpacePosition = mul(ndcPositionExtended, m_projection2ViewMatrix);
 
-float3 CrCamera::ProjectWorldSpacePosition(float3 worldSpacePosition)
-{
-	float4 viewSpacePosition = mul(float4(worldSpacePosition, 1.0f), m_world2ViewMatrix);
-	float4 homogeneousSpacePosition = mul(viewSpacePosition, m_view2ProjectionMatrix);
-	float3 ndcSpacePosition = homogeneousSpacePosition.xyz / homogeneousSpacePosition.w;
-	return ndcSpacePosition;
-}
-
-float3 CrCamera::ProjectViewSpacePosition(float3 viewSpacePosition)
-{
-	float4 homogeneousSpacePosition = mul(float4(viewSpacePosition, 1.0f), m_view2ProjectionMatrix);
-	float3 ndcSpacePosition = homogeneousSpacePosition.xyz / homogeneousSpacePosition.w;
-	return ndcSpacePosition;
-}
-
-float3 CrCamera::GetViewRay(float2 ndcSpacePosition)
-{
-	// Create a ray whose depth is the near plane
-	float4 ndcPositionExtended(ndcSpacePosition, m_nearPlane, 1.0f);
-
-	// Unproject using the full projection matrix
-	float4 viewSpacePosition = mul(ndcPositionExtended, m_projection2ViewMatrix);
-
-	// Normalize to get a ray
-	return normalize(viewSpacePosition.xyz);
+		// Normalize to get a ray
+		return normalize(viewSpacePosition.xyz);
+	}
 }

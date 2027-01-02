@@ -71,12 +71,12 @@ namespace crntt
 			m_modelInstanceCount--;
 		}
 
-		CrCameraHandle GetActiveCamera() const
+		CameraHandle GetActiveCamera() const
 		{
 			return m_activeCamera;
 		}
 
-		void SetActiveCamera(const CrCameraHandle& camera)
+		void SetActiveCamera(const CameraHandle& camera)
 		{
 			m_activeCamera = camera;
 		}
@@ -112,7 +112,7 @@ namespace crntt
 
 		//crstl::vector<CrEntity> m_rootEntities;
 
-		CrCameraHandle m_activeCamera;
+		crntt::CameraHandle m_activeCamera;
 
 		// Rendering Related
 

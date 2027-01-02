@@ -152,11 +152,12 @@ struct CrBoundingBox;
 
 // Render World
 
-class CrCamera;
-using CrCameraHandle = crstl::intrusive_ptr<CrCamera>;
-
-class CrRenderWorld;
-using CrRenderWorldHandle = crstl::intrusive_ptr<CrRenderWorld>;
+// TODO Move to World
+namespace crntt
+{
+	class Camera;
+	using CameraHandle = crstl::intrusive_ptr<Camera>;
+}
 
 // Material
 

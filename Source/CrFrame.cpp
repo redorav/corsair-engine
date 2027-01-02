@@ -204,7 +204,7 @@ void CrFrame::Initialize(crstl::intrusive_ptr<CrOSWindow> mainWindow)
 	m_renderingStream = crstl::intrusive_ptr<CrCPUStackAllocator>(new CrCPUStackAllocator());
 	m_renderingStream->Initialize(10 * 1024 * 1024);
 
-	m_camera = CrCameraHandle(new CrCamera());
+	m_camera = crntt::CameraHandle(new crntt::Camera());
 
 	// Create main world
 	m_world = crntt::WorldHandle(new crntt::World());
@@ -497,7 +497,7 @@ void CrFrame::Process()
 	m_cameraConstantData.view2Projection = view2ProjectionMatrix;
 	m_cameraConstantData.view2WorldRotation = (const float3x4&)m_camera->GetView2WorldMatrix();
 	m_cameraConstantData.linearization = m_camera->ComputeLinearizationParams();
-	m_cameraConstantData.backprojection = CrCamera::ComputeBackprojectionParams(view2ProjectionMatrix);
+	m_cameraConstantData.backprojection = crntt::Camera::ComputeBackprojectionParams(view2ProjectionMatrix);
 	m_cameraConstantData.screenResolution = float4
 	(
 		m_camera->GetResolutionWidth(),
